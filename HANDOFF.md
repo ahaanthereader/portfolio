@@ -1772,3 +1772,18 @@ When one job finishes, start the next brief without waiting. Update this HANDOFF
 - Replaced the Fresh Drops image with the live desktop screenshot. Commit `090d75b` (`Save live lean nav screenshot`) was pushed to main. Pages run `46059473927` succeeded.
 - After the screenshot deploy, the live Fresh Drops browser check passed on desktop and mobile. Screenshots loaded, NEW labels showed, and browser errors were empty.
 - Final live nav checks passed after the screenshot deploy. Desktop and mobile checks passed all four groups, all destinations, every control, and Fresh Drops. Browser errors were empty. Evidence: `/tmp/ahaan-nav-lean/live-final`.
+
+## Speech bubble — Nov 28, 2026
+
+- Read queue item 24 and `FEATURE-BRIEF-speech-bubble.md` on `main`.
+- The welcome bubble appeared at startup and became a permanent compact pill. The language button cycled through random greetings.
+- Hide the bubble at startup. Show interaction speech only after a user action. Hide each message after 8.5 seconds.
+- Keep the interaction detail visible and switch its greeting between Hindi and English.
+- Check controls, nav menus, dialogs, activity controls, ride controls, and Fresh Drops before placing the bubble. Move it to a clear side or hide it while a panel covers it.
+- Added speech cues when Ahaan boards the bike, e-bike, car, fire truck, or chopper.
+- Added `tests/speech-bubble-browser.cjs` for hidden startup, a tiger greeting, Hindi/English switching, panel overlap, timed close, Fresh Drops, and browser errors.
+- Local desktop and mobile checks passed at 1280 × 800 and 390 × 844. Startup stayed clear, Tiger speech matched the interaction, Hindi and English toggled, the panel did not overlap speech, and speech closed after 8.5 seconds. Browser errors were empty.
+- `node --check assets/park3d.js`, `node --check tests/speech-bubble-browser.cjs`, and `git diff --check` passed.
+- Final local evidence: `/tmp/ahaan-speech-bubble/local-nov28/desktop-no-bubble.png`, `desktop-tiger-interaction.png`, `desktop-panel-interaction.png`, `mobile-no-bubble.png`, `mobile-tiger-interaction.png`, and `mobile-panel-interaction.png`.
+- The Fresh Drops card uses a local preview at `public/fresh-drops/2026-11-28-speech-bubble.png`.
+- Next: commit and publish the feature, replace the Fresh Drops preview with a live screenshot, and run the live checks.

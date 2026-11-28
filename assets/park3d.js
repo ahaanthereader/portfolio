@@ -3428,170 +3428,30 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     // ==========================================
     // International Greetings & Interactive Waving
     // ==========================================
-    const INTERNATIONAL_GREETINGS = [
-      {
-        flag: "🇮🇳",
-        lang: "Hindi",
-        country: "India",
-        greeting: "Namaste! (नमस्ते)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "harp"
-      },
-      {
-        flag: "🇪🇸",
-        lang: "Spanish",
-        country: "Spain & Latin America",
-        greeting: "¡Hola! Bienvenidos",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "guitar"
-      },
-      {
-        flag: "🇯🇵",
-        lang: "Japanese",
-        country: "Japan",
-        greeting: "Konnichiwa! (こんにちは)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "bell"
-      },
-      {
-        flag: "🇫🇷",
-        lang: "French",
-        country: "France",
-        greeting: "Bonjour! Bienvenue",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "chime"
-      },
-      {
-        flag: "🇮🇹",
-        lang: "Italian",
-        country: "Italy",
-        greeting: "Ciao! Benvenuti",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "guitar"
-      },
-      {
-        flag: "🇩🇪",
-        lang: "German",
-        country: "Germany",
-        greeting: "Hallo! Willkommen",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "bell"
-      },
-      {
-        flag: "🇨🇳",
-        lang: "Mandarin",
-        country: "China",
-        greeting: "Nǐ hǎo! (你好)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "harp"
-      },
-      {
-        flag: "🇰🇷",
-        lang: "Korean",
-        country: "South Korea",
-        greeting: "Annyeong! (안녕)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "chime"
-      },
-      {
-        flag: "🇧🇷",
-        lang: "Portuguese",
-        country: "Brazil & Portugal",
-        greeting: "Olá! Bem-vindo",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "guitar"
-      },
-      {
-        flag: "🇰🇪",
-        lang: "Swahili",
-        country: "Kenya & East Africa",
-        greeting: "Jambo! Karibu",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "bell"
-      },
-      {
-        flag: "🇪🇬",
-        lang: "Arabic",
-        country: "Egypt & Arab World",
-        greeting: "Marhaban! (مرحباً)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "harp"
-      },
-      {
-        flag: "🇬🇷",
-        lang: "Greek",
-        country: "Greece",
-        greeting: "Geia sou! (Γεια σου)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "chime"
-      },
-      {
-        flag: "🇳🇵",
-        lang: "Nepali",
-        country: "Nepal",
-        greeting: "Namaskar! (नमस्कार)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "bell"
-      },
-      {
-        flag: "🇳🇱",
-        lang: "Dutch",
-        country: "Netherlands",
-        greeting: "Hallo! Welkom",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "guitar"
-      },
-      {
-        flag: "🇻🇳",
-        lang: "Vietnamese",
-        country: "Vietnam",
-        greeting: "Xin chào! (👋)",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "chime"
-      },
-      {
-        flag: "🌺",
-        lang: "Hawaiian",
-        country: "Hawaii",
-        greeting: "Aloha! E komo mai",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "guitar"
-      },
-      {
-        flag: "🇺🇸",
-        lang: "English",
-        country: "United States",
-        greeting: "Hello there!",
-        sub: "Welcome to my world! I'm Ahaan.",
-        sound: "bell"
-      }
-    ];
-
-    let lastGreetingIndex = -1;
-    function pickRandomGreeting() {
-      let idx;
-      do {
-        idx = Math.floor(Math.random() * INTERNATIONAL_GREETINGS.length);
-      } while (idx === lastGreetingIndex && INTERNATIONAL_GREETINGS.length > 1);
-      lastGreetingIndex = idx;
-      return INTERNATIONAL_GREETINGS[idx];
-    }
-
     let waveTimer = 0;
     let bubbleHideTimer = null;
+    let speechLanguage = "hi";
+    let currentBubbleSpeech = { greeting: "Welcome to my world! I'm Ahaan.", sub: "" };
+
+    function renderBubbleSpeech() {
+      const language = speechLanguage === "hi"
+        ? { flag: "🇮🇳", greeting: "Namaste! (नमस्ते)", label: "Hindi · India" }
+        : { flag: "🇺🇸", greeting: "Hello there!", label: "English · United States" };
+      const flagEl = document.getElementById("abFlag");
+      const miniFlagEl = document.getElementById("abMiniFlag");
+      const greetEl = document.getElementById("abGreeting");
+      const subEl = document.getElementById("abSub");
+      const langEl = document.getElementById("abLang");
+      if (flagEl) flagEl.textContent = language.flag;
+      if (miniFlagEl) miniFlagEl.textContent = language.flag;
+      if (greetEl) greetEl.textContent = language.greeting;
+      if (subEl) subEl.textContent = [currentBubbleSpeech.greeting, currentBubbleSpeech.sub].filter(Boolean).join(" ");
+      if (langEl) langEl.textContent = language.label;
+    }
 
     function updateBubblePosition() {
       const bubble = document.getElementById("ahaanBubble");
-      if (!bubble) return;
-
-      if (currentActivity || cameraMode === "landmark") {
-        bubble.style.opacity = "0";
-        bubble.style.pointerEvents = "none";
-        return;
-      } else {
-        bubble.style.opacity = "";
-        bubble.style.pointerEvents = "";
-      }
+      if (!bubble || bubble.hidden) return;
 
       const headPos = new T.Vector3();
       A.head.getWorldPosition(headPos);
@@ -3609,13 +3469,37 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       const rawY = (rect.top - heroRect.top) + canvasY;
 
       // Keep bubble inside viewport boundaries
-      const minX = 145;
-      const maxX = Math.max(minX, hero.clientWidth - 145);
+      const halfBubbleWidth = bubble.offsetWidth * 0.5;
+      const minX = halfBubbleWidth + 10;
+      const maxX = Math.max(minX, hero.clientWidth - halfBubbleWidth - 10);
       const clampedX = Math.max(minX, Math.min(maxX, rawX));
-      const tailOffset = Math.max(-70, Math.min(70, rawX - clampedX));
 
       bubble.style.left = `${clampedX}px`;
       bubble.style.top = `${rawY}px`;
+
+      const openPanels = [...document.querySelectorAll('#parkControls[open] .park-controls-panel, .nav-group.open .nav-pop, [role="dialog"]:not([hidden]), #activityHud:not([hidden]), .movie-theater-controls:not([hidden]), .train-tour-caption:not([hidden]), .fresh-drops-home')].filter(panel => {
+        const style = window.getComputedStyle(panel);
+        return style.display !== "none" && style.visibility !== "hidden";
+      });
+      const overlapsPanel = rect => openPanels.some(panel => {
+        const panelRect = panel.getBoundingClientRect();
+        return rect.left < panelRect.right && rect.right > panelRect.left && rect.top < panelRect.bottom && rect.bottom > panelRect.top;
+      });
+      let bubbleRect = bubble.getBoundingClientRect();
+      let covered = overlapsPanel(bubbleRect);
+      if (covered) {
+        const alternatives = [minX, maxX].sort((a, b) => Math.abs(a - rawX) - Math.abs(b - rawX));
+        for (const candidate of alternatives) {
+          bubble.style.left = `${candidate}px`;
+          bubbleRect = bubble.getBoundingClientRect();
+          if (!overlapsPanel(bubbleRect)) { covered = false; break; }
+        }
+      }
+      const finalX = Number.parseFloat(bubble.style.left);
+      const tailOffset = Math.max(-70, Math.min(70, rawX - finalX));
+      const obscured = currentActivity || cameraMode === "landmark" || isWalking || covered;
+      bubble.classList.toggle("is-obscured", Boolean(obscured));
+      bubble.setAttribute("aria-hidden", String(Boolean(obscured)));
 
       const tail = bubble.querySelector(".ab-tail");
       if (tail) {
@@ -3625,49 +3509,45 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
 
     function sayAhaan(greeting, sub, flag, lang) {
       const bubble = document.getElementById("ahaanBubble");
-      const flagEl = document.getElementById("abFlag");
-      const miniFlagEl = document.getElementById("abMiniFlag");
-      const greetEl = document.getElementById("abGreeting");
-      const subEl = document.getElementById("abSub");
-      const langEl = document.getElementById("abLang");
-
-      if (flagEl) flagEl.textContent = flag || "🎈";
-      if (miniFlagEl) miniFlagEl.textContent = flag || "🎈";
-      if (greetEl) greetEl.textContent = greeting;
-      if (subEl) subEl.textContent = sub || "";
-      if (langEl) langEl.textContent = lang || "Playground";
+      currentBubbleSpeech = { greeting: greeting || "", sub: sub || "" };
+      renderBubbleSpeech();
 
       if (bubble) {
+        bubble.hidden = false;
         bubble.classList.remove("is-compact", "is-walking");
         bubble.classList.add("is-visible");
       }
       updateBubblePosition();
+      clearTimeout(bubbleHideTimer);
+      bubbleHideTimer = setTimeout(() => {
+        const currentBubble = document.getElementById("ahaanBubble");
+        if (!currentBubble) return;
+        currentBubble.hidden = true;
+        currentBubble.classList.remove("is-visible", "is-compact", "is-walking", "is-obscured");
+        currentBubble.setAttribute("aria-hidden", "true");
+      }, 8500);
       wake();
     }
 
-    function greetRandom(isInitial) {
-      const item = pickRandomGreeting();
-      sayAhaan(item.greeting, item.sub, item.flag, `${item.lang} · ${item.country}`);
+    function greetAhaan() {
+      sayAhaan("Welcome to my world! I'm Ahaan.", "Tap an animal, ride, or landmark to hear more.", "🎈", "Park");
 
       // Start arm wave animation on character model
-      if (!isInitial && !calm() && A.startWave) {
+      if (!calm() && A.startWave) {
         A.startWave();
         waveTimer = 3.8;
       }
 
-      // Play soft sound if user enabled audio
-      if (!isInitial && soundOn) {
-        playSound(item.sound || "chime");
+      // Play a soft sound only after the user interacts and enables audio.
+      if (soundOn) {
+        playSound("chime");
       }
+    }
 
-      // Compact the bubble after idle period
-      clearTimeout(bubbleHideTimer);
-      bubbleHideTimer = setTimeout(() => {
-        const bubble = document.getElementById("ahaanBubble");
-        if (bubble && !isWalking && !currentActivity) {
-          bubble.classList.add("is-compact");
-        }
-      }, 8500);
+    function toggleGreetingLanguage() {
+      speechLanguage = speechLanguage === "hi" ? "en" : "hi";
+      renderBubbleSpeech();
+      updateBubblePosition();
     }
 
     // Register Ahaan's 3D model for tap interactions
@@ -3683,23 +3563,23 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
             sayAhaan("Boing boing! 🤸", "Jumping to the stars!", "🤸", "Spring Trampoline");
           }
         } else {
-          greetRandom(false);
+          greetAhaan();
         }
       }
     });
 
-    // Wire up speech bubble clicks to cycle greetings
+    // Let the bubble and its button switch between Hindi and English.
     const ahaanBubbleEl = document.getElementById("ahaanBubble");
     if (ahaanBubbleEl) {
       ahaanBubbleEl.addEventListener("click", () => {
-        greetRandom(false);
+        toggleGreetingLanguage();
       });
     }
     const abCycleBtnEl = document.getElementById("abCycleBtn");
     if (abCycleBtnEl) {
       abCycleBtnEl.addEventListener("click", e => {
         e.stopPropagation();
-        greetRandom(false);
+        toggleGreetingLanguage();
       });
     }
 
@@ -5041,6 +4921,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       A.rightLeg.hip.rotation.set(-1.25, 0, 0);
       A.leftLeg.knee.rotation.set(1.55, 0, 0);
       A.rightLeg.knee.rotation.set(1.55, 0, 0);
+      sayAhaan("Let's ride my bike! 🚲", "Press E to hop off when you are ready.", "🚲", "Bike");
       wake();
     }
     function dismountBike() {
@@ -5078,6 +4959,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       actor.rightLeg.hip.rotation.set(-1.05, 0, 0);
       actor.leftLeg.knee.rotation.set(1.25, 0, 0);
       actor.rightLeg.knee.rotation.set(1.25, 0, 0);
+      if (actor === A) sayAhaan("Let's ride the e-bike! ⚡", "Press E to hop off when you are ready.", "⚡", "E-bike");
       wake();
     }
     function dismountEbike() {
@@ -5156,6 +5038,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       else Object.keys(vihaanKeys).forEach(key => { vihaanKeys[key] = false; });
       setCarRiderPose(actor);
       positionCarRider(actor);
+      if (actor === A) sayAhaan("Let's take the car! 🚗", "Choose a seat and explore the park.", "🚗", "Park car");
       wake();
     }
     function dismountCar(actor) {
@@ -5220,6 +5103,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       else Object.keys(vihaanKeys).forEach(key => { vihaanKeys[key] = false; });
       setCarRiderPose(actor);
       positionFireTruckRider(actor);
+      if (actor === A) sayAhaan("Fire truck time! 🚒", "Vihaan can ride along and spray water.", "🚒", "Fire truck");
       wake();
     }
     function dismountFireTruck(actor) {
@@ -5270,6 +5154,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       actor.rightLeg.hip.rotation.set(-1.55, 0, 0);
       actor.leftLeg.knee.rotation.set(1.55, 0, 0);
       actor.rightLeg.knee.rotation.set(1.55, 0, 0);
+      if (actor === A) sayAhaan("Let's fly the chopper! 🚁", "Press E to land before you hop off.", "🚁", "Chopper");
       wake();
     }
     function dismountChopper() {
@@ -7859,7 +7744,6 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     visitWaterParkFromHash();
 
     hero.classList.add("park-ready");
-    greetRandom(true);
     updateBubblePosition();
   }
 })();

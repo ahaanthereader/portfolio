@@ -1164,6 +1164,12 @@
     pointer-events: none;
     transform: translate(-50%, calc(-100% - 6px)) scale(0.92);
   }
+  .ahaan-bubble.is-obscured,
+  .ahaan-bubble[hidden] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
   .ahaan-bubble .ab-bubble-body {
     display: flex;
     align-items: center;
@@ -1293,6 +1299,15 @@
     .ahaan-bubble {
       transition: none;
     }
+  }
+  @media (max-width: 680px) {
+    .ahaan-bubble { width: 200px; max-width: calc(100vw - 32px); padding: 9px 11px 8px; }
+    .ahaan-bubble .ab-flag-badge { display: none; }
+    .ahaan-bubble .ab-bubble-body { gap: 6px; }
+    .ahaan-bubble .ab-greeting { font-size: 1.1rem; }
+    .ahaan-bubble .ab-sub { font-size: .82rem; }
+    .ahaan-bubble .ab-footer { margin-top: 5px; padding-top: 4px; }
+    .ahaan-bubble .ab-hint { display: none; }
   }
 
   /* ============ Home: Two-column hero layout with unobstructed 3D park canvas ============ */
