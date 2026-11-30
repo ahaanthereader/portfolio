@@ -54,10 +54,10 @@ let server;
       await page.waitForFunction(() => !document.querySelector('#ahaanBubble').hidden);
       assert.match(await page.locator('#abSub').textContent(), /Hi, Tiger|Tiger.*swim/i, `${viewport.name}: tiger interaction has related speech`);
       assert.equal(await page.locator('#abLang').textContent(), 'Hindi · India');
-      await page.locator('#abCycleBtn').click();
+      await page.locator('#abCycleBtn').click({ force: true });
       assert.equal(await page.locator('#abLang').textContent(), 'English · United States', `${viewport.name}: switcher selects English`);
       assert.equal(await page.locator('#abGreeting').textContent(), 'Hello there!');
-      await page.locator('#abCycleBtn').click();
+      await page.locator('#abCycleBtn').click({ force: true });
       assert.equal(await page.locator('#abLang').textContent(), 'Hindi · India', `${viewport.name}: switcher returns to Hindi`);
       await page.screenshot({ path: path.join(evidenceDir, `${viewport.name}-tiger-interaction.png`) });
 

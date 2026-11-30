@@ -1818,6 +1818,86 @@
     .park-day-quick button { min-height: 42px; padding: 5px 8px; font-size: .82rem; }
   }
 
+  /* ============ Slim modern navigation ============ */
+  .nav {
+    background: rgba(255, 255, 255, .88);
+    border-bottom-color: rgba(43, 39, 33, .1);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .nav-inner {
+    min-height: 52px;
+    padding: 4px clamp(12px, 2vw, 22px);
+    gap: 12px;
+  }
+  .brand {
+    flex-shrink: 0;
+    gap: 8px;
+    font: 600 1.05rem/1 'Fredoka', system-ui, sans-serif;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .page-home .brand {
+    font: 600 1.05rem/1 'Fredoka', system-ui, sans-serif;
+    letter-spacing: 0;
+  }
+  .brand .dot {
+    width: 8px;
+    height: 8px;
+    box-shadow: none;
+  }
+  .page-home .brand .dot { box-shadow: none; }
+  .nav-links { gap: 2px; }
+  @media (min-width: 681px) {
+    .page-home .nav-links {
+      padding: 0;
+      border: 0;
+      background: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .page-home .nav-gbtn { padding: 7px 10px; font-size: .88rem; }
+  }
+  .nav-gbtn {
+    padding: 7px 10px;
+    border-radius: 8px;
+    background-image: none;
+    font: 600 .88rem/1.2 'Fredoka', system-ui, sans-serif;
+    color: var(--ink-soft);
+    transition: color .16s ease, background-color .16s ease;
+  }
+  .nav-gbtn:hover,
+  .nav-group.open .nav-gbtn,
+  .nav-gbtn.is-current {
+    color: var(--forest-d);
+    background: rgba(47, 122, 91, .08);
+  }
+  .nav-highlight { display: none; }
+  .nav-group.is-current::after { bottom: 0; width: 4px; height: 4px; }
+  .nav-controls { flex: 0 0 auto; }
+  .park-controls > summary {
+    min-height: 34px;
+    padding: 5px 10px;
+    border-color: rgba(43, 39, 33, .16);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .62);
+    color: var(--ink);
+    font: 600 .84rem/1 'Fredoka', system-ui, sans-serif;
+  }
+  .park-controls[open] > summary { background: rgba(47, 122, 91, .1); }
+  .nav-pop,
+  .page-home .nav-pop { top: calc(100% + 12px); }
+  .park-controls-panel { top: calc(100% + 14px); max-height: calc(100vh - 64px); }
+  @media (max-width: 680px) {
+    .nav-inner { min-height: 52px; padding: 4px 12px; gap: 8px; }
+    .brand { font-size: 1rem; }
+    .menu-btn { padding: 6px; }
+    .menu-btn span { width: 20px; margin: 4px 0; }
+    .nav-links { inset: 52px 0 auto; }
+    .page-home .nav-links { position: absolute; top: 100%; right: 0; left: 0; }
+    .page-home .nav-gbtn { padding: 4px 12px; font-size: .78rem; }
+  }
+
   /* ============ Discovery Card Modal ============ */
   .discovery-backdrop {
     position: fixed;
