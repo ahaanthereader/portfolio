@@ -4449,6 +4449,36 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     const trainRoofMat = new T.MeshStandardMaterial({ color: 0x315b79, roughness: 0.78 });
     const trainWindowMat = new T.MeshStandardMaterial({ color: 0xa9d2d8, roughness: 0.3, metalness: 0.08 });
     const trainWheelMat = new T.MeshStandardMaterial({ color: 0x343535, roughness: 0.82 });
+    const dinoSkinCanvas = document.createElement("canvas");
+    dinoSkinCanvas.width = 256;
+    dinoSkinCanvas.height = 256;
+    const dinoSkinContext = dinoSkinCanvas.getContext("2d");
+    dinoSkinContext.fillStyle = "#287fc0";
+    dinoSkinContext.fillRect(0, 0, 256, 256);
+    let dinoSeed = 2711;
+    const dinoRandom = () => { dinoSeed = (dinoSeed * 16807) % 2147483647; return (dinoSeed - 1) / 2147483646; };
+    for (let i = 0; i < 780; i++) {
+      const radius = 2 + dinoRandom() * 13;
+      dinoSkinContext.fillStyle = dinoRandom() > 0.56 ? `rgba(9,42,68,${0.08 + dinoRandom() * 0.23})` : `rgba(113,179,215,${0.07 + dinoRandom() * 0.18})`;
+      dinoSkinContext.beginPath();
+      dinoSkinContext.ellipse(dinoRandom() * 256, dinoRandom() * 256, radius, radius * (0.48 + dinoRandom() * 0.55), dinoRandom(), 0, Math.PI * 2);
+      dinoSkinContext.fill();
+    }
+    for (let row = 0; row < 22; row++) {
+      for (let column = 0; column < 22; column++) {
+        const x = column * 12 + (row % 2) * 6;
+        const y = row * 12;
+        dinoSkinContext.fillStyle = `rgba(8,39,63,${0.12 + dinoRandom() * 0.12})`;
+        dinoSkinContext.beginPath();
+        dinoSkinContext.ellipse(x, y, 3.4, 2.1, -0.16, 0, Math.PI * 2);
+        dinoSkinContext.fill();
+      }
+    }
+    const dinoSkinTexture = new T.CanvasTexture(dinoSkinCanvas);
+    dinoSkinTexture.wrapS = dinoSkinTexture.wrapT = T.RepeatWrapping;
+    dinoSkinTexture.repeat.set(1.5, 1);
+    const dinoSkinMat = new T.MeshStandardMaterial({ color: 0x7899b0, map: dinoSkinTexture, bumpMap: dinoSkinTexture, bumpScale: 0.045, roughness: 0.93 });
+    const dinoScaleMat = new T.MeshStandardMaterial({ color: 0x1d5d8d, roughness: 0.94 });
     const trainSmokePuffs = [];
     let trainSmokeTime = 0;
     function makeTrainCarriage(engine = false) {
@@ -4465,32 +4495,54 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         const chimney = new T.Mesh(new T.CylinderGeometry(0.16, 0.2, 0.58, 8), trainRoofMat);
         chimney.position.set(0, 1.62, 0.48);
         carriage.add(chimney);
-        const dinoHead = new T.Mesh(new T.SphereGeometry(0.44, 14, 11), trainBodyMats[0]);
-        dinoHead.scale.set(1.25, 1.05, 1.35);
-        dinoHead.position.set(0, 1.52, 1.03);
-        dinoHead.castShadow = true;
-        carriage.add(dinoHead);
-        const dinoSnout = new T.Mesh(new T.SphereGeometry(0.3, 12, 9), new T.MeshStandardMaterial({ color: 0x58a8d6, roughness: 0.68 }));
-        dinoSnout.scale.set(0.95, 0.62, 1.28);
-        dinoSnout.position.set(0, 1.43, 1.4);
-        carriage.add(dinoSnout);
-        const dinoEyeWhite = new T.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.6 });
-        const dinoPupilMat = new T.MeshStandardMaterial({ color: 0x263442, roughness: 0.5 });
+        const addDinoPart = (geometry, material, position, scale, rotation) => {
+          const part = new T.Mesh(geometry, material);
+          part.position.set(...position);
+          if (scale) part.scale.set(...scale);
+          if (rotation) part.rotation.set(...rotation);
+          part.castShadow = true;
+          part.receiveShadow = true;
+          carriage.add(part);
+          return part;
+        };
+        const dinoBody = addDinoPart(new T.SphereGeometry(0.68, 24, 18), dinoSkinMat, [0, 1.23, -0.05], [0.9, 0.84, 1.55]);
+        addDinoPart(new T.SphereGeometry(0.47, 20, 15), dinoSkinMat, [0, 1.58, 0.72], [0.8, 1.08, 0.78]);
+        addDinoPart(new T.ConeGeometry(0.42, 1.8, 16), dinoSkinMat, [0, 1.12, -1.42], [0.82, 0.82, 1], [-Math.PI / 2, 0, 0]);
+        const head = addDinoPart(new T.SphereGeometry(0.53, 24, 18), dinoSkinMat, [0, 1.92, 1.34], [1.12, 0.88, 1.18]);
+        addDinoPart(new T.SphereGeometry(0.38, 20, 14), dinoSkinMat, [0, 1.68, 1.83], [1.18, 0.58, 0.95]);
+        addDinoPart(new T.SphereGeometry(0.3, 18, 12), dinoScaleMat, [0, 1.43, 1.86], [1.05, 0.38, 0.9]);
+        addDinoPart(new T.SphereGeometry(0.25, 16, 10), new T.MeshStandardMaterial({ color: 0x173b54, roughness: 0.76 }), [0, 1.55, 2.08], [1.1, 0.25, 0.35]);
+        addDinoPart(new T.SphereGeometry(0.32, 18, 12), dinoScaleMat, [0, 1.47, 1.79], [1.14, 0.32, 0.9]);
+        const dinoEyeWhite = new T.MeshStandardMaterial({ color: 0xffe7b0, roughness: 0.48 });
+        const dinoIrisMat = new T.MeshStandardMaterial({ color: 0x8a542b, roughness: 0.45 });
+        const dinoPupilMat = new T.MeshStandardMaterial({ color: 0x161b20, roughness: 0.32 });
         [-1, 1].forEach(side => {
-          const eye = new T.Mesh(new T.SphereGeometry(0.115, 10, 8), dinoEyeWhite);
-          eye.position.set(side * 0.31, 1.84, 1.12);
-          carriage.add(eye);
-          const pupil = new T.Mesh(new T.SphereGeometry(0.055, 8, 6), dinoPupilMat);
-          pupil.position.set(side * 0.33, 1.89, 1.19);
-          carriage.add(pupil);
+          addDinoPart(new T.SphereGeometry(0.105, 16, 12), dinoEyeWhite, [side * 0.43, 2.08, 1.58]);
+          addDinoPart(new T.SphereGeometry(0.064, 12, 10), dinoIrisMat, [side * 0.48, 2.08, 1.63]);
+          addDinoPart(new T.SphereGeometry(0.034, 10, 8), dinoPupilMat, [side * 0.5, 2.08, 1.67]);
+          addDinoPart(new T.SphereGeometry(0.075, 12, 8), dinoScaleMat, [side * 0.42, 2.26, 1.48], [1.15, 0.48, 0.85]);
+          addDinoPart(new T.SphereGeometry(0.055, 10, 8), dinoScaleMat, [side * 0.37, 1.82, 2.05], [0.75, 0.75, 0.6]);
         });
-        const dinoSpikeMat = new T.MeshStandardMaterial({ color: 0x73b5df, roughness: 0.72 });
-        [0.36, 0.62, 0.88].forEach((z, index) => {
-          const spike = new T.Mesh(new T.ConeGeometry(0.14, 0.3, 5), dinoSpikeMat);
-          spike.position.set(0, 1.7, z);
-          spike.rotation.x = -0.32;
-          carriage.add(spike);
+        const toothMat = new T.MeshStandardMaterial({ color: 0xfff1d4, roughness: 0.56 });
+        for (let i = 0; i < 5; i++) {
+          const x = (i - 2) * 0.17;
+          addDinoPart(new T.ConeGeometry(0.055, 0.17, 8), toothMat, [x, 1.61, 2.18], [1, 1, 0.75], [Math.PI, 0, 0]);
+          addDinoPart(new T.ConeGeometry(0.05, 0.14, 8), toothMat, [x + 0.08, 1.49, 2.18], [1, 1, 0.75]);
+        }
+        [-1, 1].forEach(side => {
+          const leg = addDinoPart(new T.SphereGeometry(0.35, 18, 14), dinoSkinMat, [side * 0.76, 0.77, 0.08], [0.85, 1.15, 0.78]);
+          leg.rotation.z = side * -0.12;
+          addDinoPart(new T.SphereGeometry(0.24, 16, 12), dinoSkinMat, [side * 0.79, 0.35, 0.23], [1.1, 0.55, 1.15]);
+          for (let claw = -1; claw <= 1; claw++) {
+            addDinoPart(new T.ConeGeometry(0.055, 0.18, 8), toothMat, [side * 0.79 + claw * 0.12, 0.24, 0.39], [0.72, 1, 0.72], [Math.PI / 2, 0, 0]);
+          }
         });
+        [0.72, 0.43, 0.14, -0.15].forEach((z, index) => {
+          const ridge = addDinoPart(new T.ConeGeometry(0.12 - index * 0.012, 0.23 - index * 0.015, 7), dinoScaleMat, [0, 1.87 - index * 0.11, z]);
+          ridge.rotation.x = -0.2;
+        });
+        // Keep the steam funnel behind the dinosaur's shoulders.
+        chimney.position.set(0, 1.62, -0.52);
         for (let i = 0; i < 3; i++) {
           const puffMat = new T.MeshBasicMaterial({ color: 0xd8d9d5, transparent: true, opacity: 0, depthWrite: false, fog: true });
           const puff = new T.Mesh(new T.SphereGeometry(0.36, 8, 6), puffMat);
