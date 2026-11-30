@@ -1785,5 +1785,11 @@ When one job finishes, start the next brief without waiting. Update this HANDOFF
 - Local desktop and mobile checks passed at 1280 × 800 and 390 × 844. Startup stayed clear, Tiger speech matched the interaction, Hindi and English toggled, the panel did not overlap speech, and speech closed after 8.5 seconds. Browser errors were empty.
 - `node --check assets/park3d.js`, `node --check tests/speech-bubble-browser.cjs`, and `git diff --check` passed.
 - Final local evidence: `/tmp/ahaan-speech-bubble/local-nov28/desktop-no-bubble.png`, `desktop-tiger-interaction.png`, `desktop-panel-interaction.png`, `mobile-no-bubble.png`, `mobile-tiger-interaction.png`, and `mobile-panel-interaction.png`.
-- The Fresh Drops card uses a local preview at `public/fresh-drops/2026-11-28-speech-bubble.png`.
-- Next: commit and publish the feature, replace the Fresh Drops preview with a live screenshot, and run the live checks.
+- Commit `99fd9bb` (`Show Ahaan's speech on interaction`) was pushed to main. Clean Pages run `46166600766` succeeded after two failed push-triggered attempts.
+- Live desktop and mobile checks passed. Speech, Hindi/English switching, panel avoidance, timed close, and Fresh Drops passed with no browser errors.
+- Live evidence: `/tmp/ahaan-speech-bubble/live-first/desktop-no-bubble.png`, `desktop-tiger-interaction.png`, `desktop-panel-interaction.png`, `mobile-no-bubble.png`, `mobile-tiger-interaction.png`, and `mobile-panel-interaction.png`.
+- The Fresh Drops card now uses live screenshot `public/fresh-drops/2026-11-30-speech-bubble.png`.
+- Updated the Fresh Drops date to November 30, 2026. Local desktop and mobile checks passed again, including the current date, NEW label, and screenshot. Browser errors were empty. Evidence: `/tmp/ahaan-speech-bubble/local-final`.
+- Commit `8342dbc` (`Add live speech bubble Fresh Drops card`) was pushed to `origin/main`. The Fresh Drops date is November 30, and the card uses the live screenshot.
+- Final live checks passed on desktop (1280 × 800) and mobile (390 × 844). The welcome bubble stayed hidden on load, the interaction and Hindi/English switch passed, panel overlap was clear, timed close passed, Fresh Drops showed NEW and loaded its screenshot, and console/page errors were empty. Evidence: `/tmp/ahaan-speech-bubble/live-final`.
+
