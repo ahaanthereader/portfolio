@@ -1813,5 +1813,8 @@ When one job finishes, start the next brief without waiting. Update this HANDOFF
 - Replaced the local Fresh Drops preview with the live desktop interaction screenshot at `public/fresh-drops/2026-11-30-nav-slim-modern.png`.
 - Before screenshots: `/tmp/ahaan-nav-slim-modern/before/desktop.png` and `mobile.png`. After screenshots: `/tmp/ahaan-nav-slim-modern/after-final2/desktop.png` and `mobile.png`.
 - Live screenshots: `/tmp/ahaan-nav-slim-modern/live-first/desktop.png`, `mobile.png`, and `desktop-speech.png`.
-- Next: commit and push the live screenshot, then rerun the live desktop and mobile checks.
+- Screenshot commit `6f4c1a5` (`Save live slim nav screenshot`) was pushed to `origin/main`. Pages run `46527604565` completed successfully.
+- Final live nav checks passed at 1280 × 800 and 390 × 844 after the screenshot deploy. Nav height stayed 52px. All four groups, Controls, OK button, speech and nav placement, Fresh Drops NEW tag, and live screenshot passed. Console and page errors were empty. Evidence: `/tmp/ahaan-nav-slim-modern/live-final`.
+- Final live speech regression passed at both sizes after the nav deploy. The bubble stayed hidden on load, language switching worked, the panel did not overlap speech, and the bubble auto-hid. Console and page errors were empty. Evidence: `/tmp/ahaan-nav-slim-modern/live-speech`.
+- Item 26 is complete. Before and after evidence and the live screenshot are recorded above.
 
