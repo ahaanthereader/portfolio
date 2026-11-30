@@ -84,7 +84,7 @@ let server;
       page.on('console', message => { if (message.type() === 'error') errors.push(`fresh drops ${viewport.name}: ${message.text()}`); });
       await page.goto(`${baseUrl.replace(/\/$/, '')}/fresh-drops.html`, { waitUntil: 'domcontentloaded' });
       const card = page.locator('.fresh-drop').filter({ hasText: 'Ahaan speaks when you say hello' }).first();
-      assert.equal(await card.locator('time').getAttribute('datetime'), '2026-11-28');
+      assert.equal(await card.locator('time').getAttribute('datetime'), '2026-11-30');
       assert.equal(await card.locator('[data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: Fresh Drops entry shows NEW`);
       const image = card.locator('img');
       await image.scrollIntoViewIfNeeded();
