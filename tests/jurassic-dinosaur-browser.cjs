@@ -61,10 +61,17 @@ const errors = [];
       const train = await page.evaluate(() => Park3D.getTrainState());
       assert.equal(train.riders.ahaan, true, `${viewport.name}: Ahaan rides the train`);
       assert.ok(train.routeLength > 180, `${viewport.name}: train keeps the route`);
+      await page.goto(`${baseUrl}/fresh-drops.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      const drop = page.locator('.fresh-drop').filter({ hasText: 'A blue dinosaur with scales and claws' }).first();
+      await drop.waitFor();
+      assert.equal(await drop.locator('[data-fresh-new]').isVisible(), true, `${viewport.name}: Fresh Drops card shows NEW`);
+      const liveScreenshot = drop.locator('img');
+      await liveScreenshot.evaluate(image => image.decode());
+      assert.ok(await liveScreenshot.evaluate(image => image.naturalWidth >= 1200), `${viewport.name}: live screenshot loads`);
       await page.close();
     }
     assert.deepEqual(errors, [], `browser errors: ${errors.join('; ')}`);
-    process.stdout.write(JSON.stringify({ desktop: 'pass', mobile: 'pass', trainRide: 'pass', route: 'pass', errors, screenshots: evidenceDir }));
+    process.stdout.write(JSON.stringify({ desktop: 'pass', mobile: 'pass', trainRide: 'pass', route: 'pass', freshDrops: 'pass', errors, screenshots: evidenceDir }));
   } finally {
     await browser.close();
     server?.close();
