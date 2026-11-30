@@ -1807,5 +1807,11 @@ When one job finishes, start the next brief without waiting. Update this HANDOFF
 - The speech regression passed its panel-overlap and auto-hide checks after accounting for the moving 3D speech button. Console and page errors were empty.
 - The Fresh Drops card showed NEW, and its preview image loaded. Local after screenshots: `/tmp/ahaan-nav-slim-modern/after-final2/desktop.png` and `mobile.png`.
 - Speech screenshots: `/tmp/ahaan-nav-slim-modern/after-final2/desktop-speech.png` and `mobile-speech.png`. Controls screenshots: `/tmp/ahaan-nav-slim-modern/after-final2/desktop-controls.png` and `mobile-controls.png`.
-- Next: publish the nav, replace the local Fresh Drops preview with a live screenshot, then check desktop and mobile on the live site.
+- Push commit `5a8c7fd` to `origin/main`. Pages run `46525453824` completed successfully.
+- Live nav checks passed at 1280 × 800 and 390 × 844. All four groups, Controls, panel placement, speech position, Fresh Drops NEW, and screenshot loading passed. Browser errors were empty. Evidence: `/tmp/ahaan-nav-slim-modern/live-first`.
+- Live speech checks passed at both sizes. The bubble stayed hidden on load, appeared after Tiger interaction, switched languages, avoided the open panel, and auto-hid. Browser errors were empty. Evidence: `/tmp/ahaan-nav-slim-modern/live-speech`.
+- Replaced the local Fresh Drops preview with the live desktop interaction screenshot at `public/fresh-drops/2026-11-30-nav-slim-modern.png`.
+- Before screenshots: `/tmp/ahaan-nav-slim-modern/before/desktop.png` and `mobile.png`. After screenshots: `/tmp/ahaan-nav-slim-modern/after-final2/desktop.png` and `mobile.png`.
+- Live screenshots: `/tmp/ahaan-nav-slim-modern/live-first/desktop.png`, `mobile.png`, and `desktop-speech.png`.
+- Next: commit and push the live screenshot, then rerun the live desktop and mobile checks.
 
