@@ -102,7 +102,7 @@ const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-water-park-fresh-dro
       await page.close();
     }
     assert.deepEqual(errors, [], `Browser errors: ${errors.join(' | ')}`);
-    console.log(`recent-fresh-drops-browser: PASS (desktop + mobile, books and zoo screenshots, NEW labels, zero browser errors). Evidence: ${evidenceDir}`);
+    console.log(`recent-fresh-drops-browser: PASS (desktop + mobile, theater screenshot, NEW labels, zero browser errors). Evidence: ${evidenceDir}`);
   } finally {
     await browser.close();
     if (server) server.close();
