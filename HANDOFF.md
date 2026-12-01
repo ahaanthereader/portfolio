@@ -1,5 +1,16 @@
 # HANDOFF — Ahaan's Portfolio
 
+## Theater zoom — item 25
+
+- Read `FEATURE-BRIEF-theater-zoom.md` and inspected Vihaan World's interaction camera in `index.html`.
+- Vihaan uses a target position and camera position with a smooth camera transition. The theater now uses that action camera path when Ahaan or Vihaan enters.
+- The theater camera frames the screen and seats. The last viewer's exit returns the camera to the normal follow view.
+- Updated `tests/movie-theater-browser.cjs` to capture the real entry and exit views without forcing a camera position.
+- Local browser checks passed at 1280 × 800 and 390 × 844. Theater entry, `E` and tap exits, two-seat viewing, sound controls, and zero page errors passed.
+- Visual review confirmed a close theater view on entry and a wide Park view after exit. Evidence: `/tmp/ahaan-movie-theater/theater-seated-desktop.png`, `theater-left-desktop.png`, `theater-seated-mobile.png`, and `theater-left-mobile.png`.
+- `node --check assets/park3d.js`, `node --check tests/movie-theater-browser.cjs`, and `git diff --check` passed.
+- Next: publish the theater camera change, capture the live desktop screenshot, and add the seven-day NEW Fresh Drops entry.
+
 - Queue item 16 — Fix the water park slides: `FEATURE-BRIEF-water-slides-fix.md`. You own this item. Work in this worktree on `feature/water-slides-fix`. Merge to main only after your browser checks pass. If main moves first, sync before merging; resolve conflicts keeping both features.
 - First concrete step: checked Pages run `45442602019`. The run succeeded for main commit `40320fd40b98c6000f7bffc67797ad4c001f27c2`.
 - The last successful Pages commit includes water park feature commit `1d2b34b`.
