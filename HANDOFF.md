@@ -9,7 +9,11 @@
 - Local browser checks passed at 1280 × 800 and 390 × 844. Theater entry, `E` and tap exits, two-seat viewing, sound controls, and zero page errors passed.
 - Visual review confirmed a close theater view on entry and a wide Park view after exit. Evidence: `/tmp/ahaan-movie-theater/theater-seated-desktop.png`, `theater-left-desktop.png`, `theater-seated-mobile.png`, and `theater-left-mobile.png`.
 - `node --check assets/park3d.js`, `node --check tests/movie-theater-browser.cjs`, and `git diff --check` passed.
-- Next: publish the theater camera change, capture the live desktop screenshot, and add the seven-day NEW Fresh Drops entry.
+- Published theater camera commit `90ad581` to `main`. Pages run `46586474348` succeeded.
+- Live browser checks passed at 1280 × 800 and 390 × 844. Theater entry, exit, controls, and zero browser errors passed. Live screenshots are in `/tmp/ahaan-movie-theater`.
+- Saved the live desktop theater view as `public/fresh-drops/2026-11-30-theater-zoom.png`. Added a Fresh Drops card dated November 30 with a seven-day NEW badge.
+- Updated `tests/water-park-fresh-drops-browser.cjs` for the theater card and current zoo entry. Local desktop and mobile Fresh Drops checks passed. Both screenshots loaded, NEW badges showed, and browser errors were empty.
+- Next: publish the live Fresh Drops screenshot and verify the card on the deployed site.
 
 - Queue item 16 — Fix the water park slides: `FEATURE-BRIEF-water-slides-fix.md`. You own this item. Work in this worktree on `feature/water-slides-fix`. Merge to main only after your browser checks pass. If main moves first, sync before merging; resolve conflicts keeping both features.
 - First concrete step: checked Pages run `45442602019`. The run succeeded for main commit `40320fd40b98c6000f7bffc67797ad4c001f27c2`.
