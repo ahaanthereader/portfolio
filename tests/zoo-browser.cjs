@@ -8,10 +8,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const siteRoot = path.resolve(__dirname, '..');
 const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-zoo';
 const ANIMALS = [
-  { id: 'zoo-t-rex', name: 'T-Rex', x: -45, z: 37, fact: 'T. rex had tiny arms and a strong bite.' },
-  { id: 'zoo-triceratops', name: 'Triceratops', x: -37, z: 45, fact: 'It had three horns and a large frill.' },
-  { id: 'zoo-velociraptor', name: 'Velociraptor', x: -53, z: 45, fact: 'It had a curved claw on each foot.' },
-  { id: 'zoo-brachiosaurus', name: 'Brachiosaurus', x: -45, z: 53, fact: 'Its front legs were longer than its back legs.' }
+  { id: 'zoo-t-rex', name: 'T-Rex', x: -45, z: 37, fact: 'T. rex had powerful legs and short arms.' },
+  { id: 'zoo-triceratops', name: 'Triceratops', x: -37, z: 45, fact: 'Triceratops had three horns and a large frill.' },
+  { id: 'zoo-velociraptor', name: 'Velociraptor', x: -53, z: 45, fact: 'Velociraptor had a curved claw on each foot.' },
+  { id: 'zoo-brachiosaurus', name: 'Brachiosaurus', x: -45, z: 53, fact: 'Brachiosaurus had front legs longer than its back legs.' }
 ];
 // A spot outside each fence, on the plaza side.
 const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, dz); return { x: a.x + dx / d * 4.6, z: a.z + dz / d * 4.6 }; };
@@ -84,7 +84,7 @@ const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, d
       await page.waitForTimeout(300);
       await page.keyboard.press('Enter');
       await page.waitForTimeout(300);
-      assert.match(await page.locator('#abSub').textContent(), /T-Rex.*T\. rex had tiny arms and a strong bite/);
+      assert.match(await page.locator('#abSub').textContent(), /T-Rex.*T\. rex had powerful legs and short arms/);
 
       // Play together: Vihaan visits the Velociraptor while Ahaan stands at the plaza.
       if (vp.name === 'desktop') {
@@ -120,7 +120,7 @@ const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, d
       assert.match(await page.locator('#actionPromptText').textContent(), /T-Rex/i, `${vp.name}: interaction stays available when Breeze is off`);
       await page.locator('#actionPromptBtn').click();
       await page.waitForTimeout(300);
-      assert.match(await page.locator('#abSub').textContent(), /T-Rex.*T\. rex had tiny arms and a strong bite/i, `${vp.name}: T-Rex still responds when Breeze is off`);
+      assert.match(await page.locator('#abSub').textContent(), /T-Rex.*T\. rex had powerful legs and short arms/i, `${vp.name}: T-Rex still responds when Breeze is off`);
 
       // Overview shot from the plaza.
       await page.evaluate(() => window.Park3D.setCustomCamera({ x: -38, y: 24, z: 68 }, { x: -45, y: 0, z: 45 }));

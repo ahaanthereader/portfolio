@@ -2421,7 +2421,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         const root = new T.Group();
         const longNeck = kind === "brachiosaurus", ceratopsian = kind === "triceratops", raptor = kind === "velociraptor";
         const body = addPart(root, new T.SphereGeometry(0.78, 20, 16), skinMat, 0, longNeck ? 1.25 : ceratopsian ? 1.0 : 1.25, 0);
-        body.scale.set(longNeck ? 0.78 : ceratopsian ? 1.0 : 0.78, longNeck ? 0.82 : 0.78, longNeck ? 1.28 : 1.35);
+        body.scale.set(longNeck ? 0.78 : ceratopsian ? 1.0 : raptor ? 0.56 : 0.84, longNeck ? 0.82 : raptor ? 0.66 : 0.78, longNeck ? 1.28 : raptor ? 1.55 : 1.35);
         addPart(root, new T.SphereGeometry(0.58, 16, 12), bellyMat, 0, body.position.y - 0.3, 0.25).scale.set(0.82, 0.42, 1.05);
         if (longNeck) {
           const neck = addPart(root, new T.CylinderGeometry(0.22, 0.42, 2.2, 14), skinMat, 0, 2.7, 0.55); neck.rotation.x = -0.12;
@@ -2455,16 +2455,23 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         tail.position.set(0, body.position.y, -1.0);
         const tailMesh = addPart(tail, new T.ConeGeometry(.34,1.65,12), skinMat,0,0,-.72); tailMesh.rotation.x=-Math.PI/2; tailMesh.scale.set(.7,.7,1);
         root.add(tail);
-        if(raptor) for(const side of [-1,1]) { const claw=addPart(root,new T.ConeGeometry(.08,.46,9),toothMat,side*.42,.53,.1); claw.rotation.x=Math.PI; }
-        if(raptor) root.scale.setScalar(.78);
+        if(raptor) for(const side of [-1,1]) {
+          const curve = new T.CatmullRomCurve3([
+            new T.Vector3(-side * .04, .16, -.3), new T.Vector3(-side * .06, .35, -.32),
+            new T.Vector3(side * .02, .56, -.27), new T.Vector3(side * .1, .61, -.16)
+          ]);
+          addPart(root, new T.TubeGeometry(curve, 12, .065, 8, false), toothMat, side * .42, 0, 0);
+        }
+        if(raptor) root.scale.set(.78, .82, .86);
+        if(kind === "trex") root.scale.setScalar(1.16);
         return { root, head, tail, ears: [] };
       }
 
       const ANIMALS = [
-        { id: "zoo-t-rex", name: "T-Rex", emoji: "🦖", x: -45, z: 37, build: () => buildDinosaur("trex"), ground: 0x9cb070, fact: "T. rex had tiny arms and a strong bite." },
-        { id: "zoo-triceratops", name: "Triceratops", emoji: "🦕", x: -37, z: 45, build: () => buildDinosaur("triceratops"), ground: 0xb7a882, fact: "It had three horns and a large frill." },
-        { id: "zoo-velociraptor", name: "Velociraptor", emoji: "🦖", x: -53, z: 45, build: () => buildDinosaur("velociraptor"), ground: 0xc9b07a, fact: "It had a curved claw on each foot." },
-        { id: "zoo-brachiosaurus", name: "Brachiosaurus", emoji: "🦕", x: -45, z: 53, build: () => buildDinosaur("brachiosaurus"), ground: 0x86a868, fact: "Its front legs were longer than its back legs." }
+        { id: "zoo-t-rex", name: "T-Rex", emoji: "🦖", x: -45, z: 37, build: () => buildDinosaur("trex"), ground: 0x9cb070, fact: "T. rex had powerful legs and short arms." },
+        { id: "zoo-triceratops", name: "Triceratops", emoji: "🦕", x: -37, z: 45, build: () => buildDinosaur("triceratops"), ground: 0xb7a882, fact: "Triceratops had three horns and a large frill." },
+        { id: "zoo-velociraptor", name: "Velociraptor", emoji: "🦖", x: -53, z: 45, build: () => buildDinosaur("velociraptor"), ground: 0xc9b07a, fact: "Velociraptor had a curved claw on each foot." },
+        { id: "zoo-brachiosaurus", name: "Brachiosaurus", emoji: "🦕", x: -45, z: 53, build: () => buildDinosaur("brachiosaurus"), ground: 0x86a868, fact: "Brachiosaurus had front legs longer than its back legs." }
       ];
       const fenceRadius = 3.2;
 

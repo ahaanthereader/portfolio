@@ -52,7 +52,7 @@ let server;
       await page.waitForFunction(() => window.Park3D.getCurrentNearbyItem()?.id === 'zoo-t-rex');
       await page.locator('#actionPromptBtn').click();
       await page.waitForFunction(() => !document.querySelector('#ahaanBubble').hidden);
-      assert.match(await page.locator('#abSub').textContent(), /T\. rex had tiny arms and a strong bite/i, `${viewport.name}: T-Rex fact appears`);
+      assert.match(await page.locator('#abSub').textContent(), /T\. rex had powerful legs and short arms/i, `${viewport.name}: T-Rex fact appears`);
       assert.equal(await page.locator('#abLang').textContent(), 'Hindi · India');
       await page.locator('#abCycleBtn').click({ force: true });
       assert.equal(await page.locator('#abLang').textContent(), 'English · United States', `${viewport.name}: switcher selects English`);
