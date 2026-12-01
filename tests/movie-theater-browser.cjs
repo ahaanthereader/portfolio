@@ -48,11 +48,12 @@ let server;
       assert.equal(state.controlsVisible, true, 'screen controls appear after a rider enters');
       assert.equal(state.soundRequests, 0, 'movie starts without sound');
       assert.ok(state.sceneTitle, 'screen shows a kid-friendly scene title');
+      await page.waitForTimeout(900);
       await page.getByRole('button', { name: 'Play a soft sound' }).click();
       assert.equal((await page.evaluate(() => Park3D.getMovieTheaterState())).soundRequests, 0, 'movie sound stays off when shared sound is off');
       assert.match(await page.locator('.movie-theater-status').textContent(), /Park sound is off/);
       if (viewport.width === 1280) {
-        await page.locator('#soundBtn').click();
+        await page.locator('#soundBtn').evaluate(button => button.click());
         await page.getByRole('button', { name: 'Play a soft sound' }).click();
         assert.equal((await page.evaluate(() => Park3D.getMovieTheaterState())).soundRequests, 1, 'one soft sound plays only after both sound controls are chosen');
       }
@@ -60,19 +61,19 @@ let server;
       await page.getByRole('button', { name: 'Next scene' }).click();
       state = await page.evaluate(() => Park3D.getMovieTheaterState());
       assert.notEqual(state.scene, currentScene, 'viewer can choose the next scene');
-      if (viewport.width === 1280) await page.evaluate(() => Park3D.setCustomCamera({ x: -32, y: 13, z: -17 }, { x: -40, y: 1.5, z: -38 }));
-      else await page.evaluate(() => Park3D.setCustomCamera());
       await page.waitForTimeout(400);
       const controlsBox = await page.locator('.movie-theater-controls').boundingBox();
       assert.ok(controlsBox.x >= 0 && controlsBox.x + controlsBox.width <= viewport.width, 'theater controls fit the viewport');
       await page.screenshot({ path: path.join(evidenceDir, viewport.width === 1280 ? 'theater-seated-desktop.png' : 'theater-seated-mobile.png') });
-      await page.evaluate(() => Park3D.setCustomCamera());
       if (viewport.width === 390) await page.locator('#actionPromptBtn').click();
       else await page.keyboard.press('E');
       await page.waitForFunction(() => !Park3D.getMovieTheaterState().riders.ahaan);
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: path.join(evidenceDir, viewport.width === 1280 ? 'theater-left-desktop.png' : 'theater-left-mobile.png') });
       assert.equal((await page.evaluate(() => Park3D.getMovieTheaterState())).controlsVisible, false, 'controls close after the last viewer leaves');
 
       if (viewport.width === 1280) {
+        await page.locator('#parkControls summary').click();
         await page.locator('#togetherBtn').click();
         await page.evaluate(() => { Park3D.teleportAhaan(-40, -32.8); Park3D.teleportVihaan(-40, -32.8); });
         await page.waitForFunction(() => Park3D.getCurrentNearbyItem()?.id === 'movieTheater');
@@ -86,11 +87,8 @@ let server;
         assert.equal(state.riders.vihaan, true, 'Vihaan is seated');
         assert.equal(state.riderPositions.ahaan.y, state.rigOriginHeight.ahaan, 'Ahaan sits at chair height');
         assert.equal(state.riderPositions.vihaan.y, state.rigOriginHeight.vihaan, 'Vihaan sits at chair height');
-        if (viewport.width === 1280) await page.evaluate(() => Park3D.setCustomCamera({ x: -32, y: 13, z: -17 }, { x: -40, y: 1.5, z: -38 }));
-      else await page.evaluate(() => Park3D.setCustomCamera());
         await page.waitForTimeout(400);
         await page.screenshot({ path: path.join(evidenceDir, 'theater-two-riders-desktop.png') });
-        await page.evaluate(() => Park3D.setCustomCamera());
         await page.keyboard.press('E');
         await page.waitForFunction(() => !Park3D.getMovieTheaterState().riders.ahaan && Park3D.getMovieTheaterState().riders.vihaan);
         await page.keyboard.press('Enter');

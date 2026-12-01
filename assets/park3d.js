@@ -4152,6 +4152,9 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       actor.rig.rotation.set(0, Math.PI, 0);
       setTrainRider(actor, true);
       if (isAhaan) targetPos = null;
+      cameraMode = "action";
+      actionCamTarget.set(-40, 2.6, -41.2);
+      actionCamPos.set(-40, 5.6, -31.2);
       movieTheaterState.sceneTime = 0;
       paintTheaterScreen();
       movieTheaterControls.hidden = false;
@@ -4167,7 +4170,10 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       setTrainRider(actor, false);
       actor.rig.position.copy(saved.position);
       actor.rig.rotation.copy(saved.rotation);
-      if (!movieTheaterState.ahaan && !movieTheaterState.vihaan) movieTheaterControls.hidden = true;
+      if (!movieTheaterState.ahaan && !movieTheaterState.vihaan) {
+        movieTheaterControls.hidden = true;
+        cameraMode = "normal";
+      }
       wake();
       return true;
     }

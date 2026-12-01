@@ -39,6 +39,15 @@ const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-water-park-fresh-dro
       page.on('pageerror', error => errors.push(`${viewport.name}: ${error.message}`));
       page.on('console', message => { if (message.type() === 'error') errors.push(`${viewport.name} console: ${message.text()}`); });
       await page.goto(`${baseUrl}/fresh-drops.html`, { waitUntil: 'domcontentloaded' });
+      const theaterCard = page.locator('.fresh-drop').filter({ hasText: 'A closer view inside the movie theater' }).first();
+      assert.equal(await theaterCard.locator('time').getAttribute('datetime'), '2026-11-30');
+      assert.equal(await theaterCard.locator('[data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: theater card NEW badge is visible`);
+      const theaterScreenshot = theaterCard.locator('img');
+      assert.match(await theaterScreenshot.getAttribute('src'), /2026-11-30-theater-zoom\.png$/);
+      await theaterScreenshot.scrollIntoViewIfNeeded();
+      await theaterScreenshot.evaluate(image => image.decode());
+      assert.ok(await theaterScreenshot.evaluate(image => image.complete && image.naturalWidth >= 1200), `${viewport.name}: live theater screenshot loads at full width`);
+
       const navLeanCard = page.locator('.fresh-drop').filter({ hasText: 'One tidy row for Park controls' }).first();
       assert.equal(await navLeanCard.locator('time').getAttribute('datetime'), '2026-11-27');
       assert.equal(await navLeanCard.locator('[data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: nav lean card NEW badge is visible`);
@@ -66,11 +75,11 @@ const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-water-park-fresh-dro
       await booksScreenshot.evaluate(image => image.decode());
       assert.ok(await booksScreenshot.evaluate(image => image.complete && image.naturalWidth >= 1200), `${viewport.name}: books shelf screenshot loads at full width`);
 
-      const zooCard = page.locator('.fresh-drop').filter({ hasText: /You asked to meet the animals/ }).first();
-      assert.equal(await zooCard.locator('time').getAttribute('datetime'), '2026-11-26');
+      const zooCard = page.locator('.fresh-drop').filter({ hasText: "Dinosaurs at Ahaan's Zoo" }).first();
+      assert.equal(await zooCard.locator('time').getAttribute('datetime'), '2026-11-30');
       assert.equal(await zooCard.locator('[data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: zoo card NEW badge is visible`);
       const zooScreenshot = zooCard.locator('img');
-      assert.match(await zooScreenshot.getAttribute('src'), /2026-11-26-zoo-interact\.png$/);
+      assert.match(await zooScreenshot.getAttribute('src'), /2026-11-30-zoo-dinosaurs\.png$/);
       await zooScreenshot.scrollIntoViewIfNeeded();
       await zooScreenshot.evaluate(image => image.decode());
       assert.ok(await zooScreenshot.evaluate(image => image.complete && image.naturalWidth >= 1200), `${viewport.name}: zoo screenshot loads at full width`);
@@ -78,22 +87,22 @@ const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-water-park-fresh-dro
 
       await page.goto(`${baseUrl}/index.html`, { waitUntil: 'commit' });
       await page.waitForFunction(() => document.querySelector('.fresh-drops-home [data-fresh-new]')?.hidden === false, null, { timeout: 10000 });
-      assert.equal(await page.locator('.fresh-drops-home').getAttribute('data-latest-date'), '2026-11-27');
+      assert.equal(await page.locator('.fresh-drops-home').getAttribute('data-latest-date'), '2026-11-30');
       assert.equal(await page.locator('.fresh-drops-home [data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: home card shows NEW`);
-      assert.equal(await page.locator('.park-rides-nav').getAttribute('data-new-date'), '2026-11-27');
+      assert.equal(await page.locator('.park-rides-nav').getAttribute('data-new-date'), '2026-11-30');
       assert.equal(await page.locator('.park-rides-nav [data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: Park rides menu shows NEW`);
       const readingNav = page.locator('.fresh-drops-nav[href="reading.html"]');
       assert.equal(await readingNav.getAttribute('data-new-date'), '2026-11-26');
       assert.equal(await readingNav.locator('[data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: Reading Nook menu shows NEW`);
       const zooLink = page.locator('#ng-play a[href="index.html#zoo"]');
-      assert.equal(await zooLink.getAttribute('data-new-date'), '2026-11-26');
+      assert.equal(await zooLink.getAttribute('data-new-date'), '2026-11-30');
       assert.equal(await zooLink.locator('[data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: Zoo menu shows NEW`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: no horizontal overflow`);
       await page.screenshot({ path: path.join(evidenceDir, `home-${viewport.name}.png`) });
       await page.close();
     }
     assert.deepEqual(errors, [], `Browser errors: ${errors.join(' | ')}`);
-    console.log(`recent-fresh-drops-browser: PASS (desktop + mobile, books and zoo screenshots, NEW labels, zero browser errors). Evidence: ${evidenceDir}`);
+    console.log(`recent-fresh-drops-browser: PASS (desktop + mobile, theater screenshot, NEW labels, zero browser errors). Evidence: ${evidenceDir}`);
   } finally {
     await browser.close();
     if (server) server.close();
