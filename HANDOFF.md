@@ -1818,3 +1818,14 @@ When one job finishes, start the next brief without waiting. Update this HANDOFF
 - Final live speech regression passed at both sizes after the nav deploy. The bubble stayed hidden on load, language switching worked, the panel did not overlap speech, and the bubble auto-hid. Console and page errors were empty. Evidence: `/tmp/ahaan-nav-slim-modern/live-speech`.
 - Item 26 is complete. Before and after evidence and the live screenshot are recorded above.
 
+## Zoo dinosaurs — Nov 30, 2026
+
+- Completed item 28. Replaced the zoo animals with a T-Rex, Triceratops, Velociraptor, and Brachiosaurus.
+- Kept the zoo layout, fences, paths, guided train tour, and zoo interactions. Added textured skin, distinct dinosaur proportions, and kid-friendly facts.
+- Updated old zoo archive cards to identify their animal images as historical.
+- Local checks passed: zoo, speech bubble, slim modern navigation, and park train. Desktop and mobile checks passed. Browser errors were empty.
+- Live checks passed for the zoo and speech bubble on desktop and mobile. The train tour and zoo visits passed. Console and page errors were empty.
+- Pushes 1–4 are live on `origin/feature/zoo-dinos` and `origin/main`: `a5075bb` feature, `b63223b` live screenshots, `165d33e` brief, and `25c8fb5` review fixes.
+- Final local evidence: `/tmp/ahaan-zoo`, `/tmp/ahaan-speech-bubble`, `/tmp/ahaan-nav-slim-modern/after`, and `/tmp/ahaan-park-train`.
+- Item 28 is complete.
+
