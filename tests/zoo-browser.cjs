@@ -8,10 +8,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const siteRoot = path.resolve(__dirname, '..');
 const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-zoo';
 const ANIMALS = [
-  { id: 'zoo-tiger', name: 'Tiger', x: -45, z: 37, fact: 'Tigers love to swim in cool water.' },
-  { id: 'zoo-elephant', name: 'Elephant', x: -37, z: 45, fact: 'Elephants say hello with their trunks.' },
-  { id: 'zoo-kangaroo', name: 'Kangaroo', x: -53, z: 45, fact: "Baby kangaroos ride in their mom's pouch." },
-  { id: 'zoo-monkey', name: 'Monkey', x: -45, z: 53, fact: 'Monkeys help their friends stay clean.' }
+  { id: 'zoo-t-rex', name: 'T-Rex', x: -45, z: 37, fact: 'T. rex had tiny arms and a strong bite.' },
+  { id: 'zoo-triceratops', name: 'Triceratops', x: -37, z: 45, fact: 'It had three horns and a large frill.' },
+  { id: 'zoo-velociraptor', name: 'Velociraptor', x: -53, z: 45, fact: 'It had a curved claw on each foot.' },
+  { id: 'zoo-brachiosaurus', name: 'Brachiosaurus', x: -45, z: 53, fact: 'Its front legs were longer than its back legs.' }
 ];
 // A spot outside each fence, on the plaza side.
 const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, dz); return { x: a.x + dx / d * 4.6, z: a.z + dz / d * 4.6 }; };
@@ -54,8 +54,8 @@ const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, d
         assert.match(await page.locator('#actionPromptText').textContent(), new RegExp(animal.name.toLowerCase()));
         await page.locator('#actionPromptBtn').click();
         await page.waitForTimeout(300);
-        assert.match(await page.locator('#abGreeting').textContent(), new RegExp(`Hi, ${animal.name}`));
-        assert.equal((await page.locator('#abSub').textContent()).trim(), animal.fact);
+        assert.match(`${await page.locator('#abGreeting').textContent()} ${await page.locator('#abSub').textContent()}`, new RegExp(animal.name, 'i'), `${vp.name}: greeting names ${animal.name}`);
+        assert.match(await page.locator('#abSub').textContent(), new RegExp(animal.fact.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
         // Click the visible animal model to check direct mouse and touch interaction.
         const animalPoint = await page.evaluate(id => {
           const api = window.Park3D;
@@ -70,13 +70,13 @@ const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, d
         if (vp.name === 'mobile') await page.touchscreen.tap(animalPoint.x, animalPoint.y);
         else await page.mouse.click(animalPoint.x, animalPoint.y);
         await page.waitForTimeout(300);
-        assert.match(await page.locator('#abGreeting').textContent(), new RegExp(`Hi, ${animal.name}`), `${vp.name}: ${animal.name} click response`);
-        assert.equal((await page.locator('#abSub').textContent()).trim(), animal.fact, `${vp.name}: ${animal.name} click fact`);
+        assert.match(`${await page.locator('#abGreeting').textContent()} ${await page.locator('#abSub').textContent()}`, new RegExp(animal.name, 'i'), `${vp.name}: click response names ${animal.name}`);
+        assert.match(await page.locator('#abSub').textContent(), new RegExp(animal.fact.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${vp.name}: ${animal.name} click fact`);
         await page.waitForTimeout(250);
         await page.screenshot({ path: path.join(evidenceDir, `${vp.name}-${animal.name.toLowerCase()}.png`) });
       }
 
-      // Keyboard path: Enter near the tiger.
+      // Keyboard path: Enter near the T-Rex.
       await page.evaluate(({ x, z }) => window.Park3D.teleportAhaan(x, z), standAt(ANIMALS[0]));
       await page.waitForTimeout(300);
       await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
@@ -84,25 +84,43 @@ const standAt = a => { const dx = -45 - a.x, dz = 45 - a.z, d = Math.hypot(dx, d
       await page.waitForTimeout(300);
       await page.keyboard.press('Enter');
       await page.waitForTimeout(300);
-      assert.match(await page.locator('#abGreeting').textContent(), /Hi, Tiger/);
+      assert.match(await page.locator('#abSub').textContent(), /T-Rex.*T\. rex had tiny arms and a strong bite/);
 
-      // Play together: Vihaan visits the kangaroo while Ahaan stands at the plaza.
+      // Play together: Vihaan visits the Velociraptor while Ahaan stands at the plaza.
       if (vp.name === 'desktop') {
         await page.evaluate(() => window.Park3D.teleportAhaan(-46, 45));
+        if (!(await page.locator('#parkControls').evaluate(element => element.open))) await page.locator('#parkControls summary').click();
         await page.locator('#togetherBtn').click();
         await page.waitForTimeout(900);
-        const kanga = standAt(ANIMALS[2]);
-        await page.evaluate(({ x, z }) => window.Park3D.teleportVihaan(x, z), kanga);
+        const raptor = standAt(ANIMALS[2]);
+        await page.evaluate(({ x, z }) => window.Park3D.teleportVihaan(x, z), raptor);
         await page.waitForTimeout(300);
-        assert.equal(await page.evaluate(() => window.Park3D.getVihaanNearbyItem()), 'zoo-kangaroo');
-        assert.match(await page.locator('#vihaanActionPromptText').textContent(), /kangaroo/);
+        assert.equal(await page.evaluate(() => window.Park3D.getVihaanNearbyItem()), 'zoo-velociraptor');
+        assert.match(await page.locator('#vihaanActionPromptText').textContent(), /Velociraptor/i);
         await page.keyboard.press('Enter');
         await page.waitForTimeout(300);
-        assert.match(await page.locator('#abGreeting').textContent(), /Vihaan says hi, Kangaroo/);
+        assert.match(`${await page.locator('#abGreeting').textContent()} ${await page.locator('#abSub').textContent()}`, /Velociraptor/i, 'Vihaan greeting names the Velociraptor');
         await page.waitForTimeout(1200);
         await page.screenshot({ path: path.join(evidenceDir, 'desktop-together.png') });
         await page.locator('#togetherBtn').click();
+        await page.locator('#parkControlsOk').click();
       }
+
+      if (!(await page.locator('#parkControls').evaluate(element => element.open))) await page.locator('#parkControls summary').click();
+      await page.locator('#breezeBtn').click();
+      await page.locator('#parkControlsOk').click();
+      await page.waitForFunction(() => document.querySelector('.home-hero').classList.contains('breeze-off'));
+      const getTrexHeadTurn = () => page.evaluate(id => window.Park3D.interactiveMeshes.find(mesh => mesh.userData?.id === id)?.userData.getHeadRotation?.() ?? null, ANIMALS[0].id);
+      const stoppedHeadTurn = await getTrexHeadTurn();
+      assert.notEqual(stoppedHeadTurn, null, `${vp.name}: T-Rex head is available for motion check`);
+      await page.waitForTimeout(400);
+      assert.equal(await getTrexHeadTurn(), stoppedHeadTurn, `${vp.name}: dinosaur idle motion stops when Breeze is off`);
+      await page.evaluate(({ x, z }) => window.Park3D.teleportAhaan(x, z), standAt(ANIMALS[0]));
+      await page.waitForFunction(() => window.Park3D.getCurrentNearbyItem()?.id === 'zoo-t-rex');
+      assert.match(await page.locator('#actionPromptText').textContent(), /T-Rex/i, `${vp.name}: interaction stays available when Breeze is off`);
+      await page.locator('#actionPromptBtn').click();
+      await page.waitForTimeout(300);
+      assert.match(await page.locator('#abSub').textContent(), /T-Rex.*T\. rex had tiny arms and a strong bite/i, `${vp.name}: T-Rex still responds when Breeze is off`);
 
       // Overview shot from the plaza.
       await page.evaluate(() => window.Park3D.setCustomCamera({ x: -38, y: 24, z: 68 }, { x: -45, y: 0, z: 45 }));

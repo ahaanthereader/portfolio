@@ -42,24 +42,24 @@ let server;
       assert.equal(await bubble.isHidden(), true, `${viewport.name}: bubble stays hidden on load`);
       await page.screenshot({ path: path.join(evidenceDir, `${viewport.name}-no-bubble.png`) });
 
-      const tiger = { id: 'zoo-tiger', x: -45, z: 37 };
+      const trex = { id: 'zoo-t-rex', x: -45, z: 37 };
       const standAt = (() => {
-        const dx = -45 - tiger.x, dz = 45 - tiger.z, distance = Math.hypot(dx, dz);
-        return { x: tiger.x + dx / distance * 4.6, z: tiger.z + dz / distance * 4.6 };
+        const dx = -45 - trex.x, dz = 45 - trex.z, distance = Math.hypot(dx, dz);
+        return { x: trex.x + dx / distance * 4.6, z: trex.z + dz / distance * 4.6 };
       })();
       await page.evaluate(({ x, z }) => window.Park3D.teleportAhaan(x, z), standAt);
-      await page.evaluate(({ x, z }) => window.Park3D.setCustomCamera({ x: x + 7, y: 20, z: z + 20 }, { x, y: 1, z }), tiger);
-      await page.waitForFunction(() => window.Park3D.getCurrentNearbyItem()?.id === 'zoo-tiger');
+      await page.evaluate(({ x, z }) => window.Park3D.setCustomCamera({ x: x + 7, y: 20, z: z + 20 }, { x, y: 1, z }), trex);
+      await page.waitForFunction(() => window.Park3D.getCurrentNearbyItem()?.id === 'zoo-t-rex');
       await page.locator('#actionPromptBtn').click();
       await page.waitForFunction(() => !document.querySelector('#ahaanBubble').hidden);
-      assert.match(await page.locator('#abSub').textContent(), /Hi, Tiger|Tiger.*swim/i, `${viewport.name}: tiger interaction has related speech`);
+      assert.match(await page.locator('#abSub').textContent(), /T\. rex had tiny arms and a strong bite/i, `${viewport.name}: T-Rex fact appears`);
       assert.equal(await page.locator('#abLang').textContent(), 'Hindi · India');
       await page.locator('#abCycleBtn').click({ force: true });
       assert.equal(await page.locator('#abLang').textContent(), 'English · United States', `${viewport.name}: switcher selects English`);
       assert.equal(await page.locator('#abGreeting').textContent(), 'Hello there!');
       await page.locator('#abCycleBtn').click({ force: true });
       assert.equal(await page.locator('#abLang').textContent(), 'Hindi · India', `${viewport.name}: switcher returns to Hindi`);
-      await page.screenshot({ path: path.join(evidenceDir, `${viewport.name}-tiger-interaction.png`) });
+      await page.screenshot({ path: path.join(evidenceDir, `${viewport.name}-T-Rex-interaction.png`) });
 
       await page.locator('#parkControls summary').click();
       assert.equal(await page.locator('#parkControls').evaluate(element => element.open), true);
@@ -95,7 +95,7 @@ let server;
     }
 
     assert.deepEqual(errors, [], `browser has no console or page errors: ${errors.join(' | ')}`);
-    process.stdout.write(JSON.stringify({ viewports: viewports.map(viewport => `${viewport.name} ${viewport.width}x${viewport.height}`), loadHidden: true, interaction: 'tiger greeting', language: 'Hindi/English', panelOverlap: 'none', autoHide: 'pass', freshDrops: 'pass', errors, evidenceDir }));
+    process.stdout.write(JSON.stringify({ viewports: viewports.map(viewport => `${viewport.name} ${viewport.width}x${viewport.height}`), loadHidden: true, interaction: 'T-Rex greeting', language: 'Hindi/English', panelOverlap: 'none', autoHide: 'pass', freshDrops: 'pass', errors, evidenceDir }));
   } finally {
     await browser.close();
     if (server) await new Promise(resolve => server.close(resolve));

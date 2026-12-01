@@ -2328,7 +2328,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
 
     // ==========================================
     // Ahaan's Zoo (southwest section, outside the train loop; the water park goes northeast)
-    // Ahaan picked the animals: tiger, elephant, kangaroo, monkey.
+    // Ahaan picked four dinosaurs for the zoo.
     // ==========================================
     function buildZoo(parent, T) {
       const zoo = new T.Group();
@@ -2338,11 +2338,26 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       const gravelMat = mat(0xd9c7a2);
       const darkMat = mat(0x2b2721);
       const eyeMat = mat(0x1d1a17);
+      const skinCanvas = document.createElement("canvas");
+      skinCanvas.width = skinCanvas.height = 128;
+      const skinCtx = skinCanvas.getContext("2d");
+      skinCtx.fillStyle = "#287fc0"; skinCtx.fillRect(0, 0, 128, 128);
+      let skinSeed = 2711;
+      const skinRandom = () => { skinSeed = (skinSeed * 16807) % 2147483647; return (skinSeed - 1) / 2147483646; };
+      for (let i = 0; i < 420; i++) {
+        const r = 1 + skinRandom() * 7;
+        skinCtx.fillStyle = skinRandom() > 0.5 ? `rgba(9,42,68,${0.1 + skinRandom() * 0.22})` : `rgba(175,211,222,${0.08 + skinRandom() * 0.2})`;
+        skinCtx.beginPath(); skinCtx.ellipse(skinRandom() * 128, skinRandom() * 128, r, r * 0.65, skinRandom(), 0, Math.PI * 2); skinCtx.fill();
+      }
+      const skinTexture = new T.CanvasTexture(skinCanvas); skinTexture.encoding = T.sRGBEncoding;
+      const skinMat = new T.MeshStandardMaterial({ color: 0x7899b0, map: skinTexture, bumpMap: skinTexture, bumpScale: 0.04, roughness: 0.93 });
+      const scaleMat = mat(0x1d5d8d), bellyMat = mat(0xb5c5bb), toothMat = mat(0xfff1d4);
       const plaza = { x: -45, z: 45 };
 
-      function addPart(group, geo, material, x, y, z) {
+      function addPart(group, geo, material, x, y, z, rotation) {
         const m = new T.Mesh(geo, material);
         m.position.set(x, y, z);
+        if (rotation) m.rotation.set(rotation[0], rotation[1], rotation[2]);
         m.castShadow = true;
         group.add(m);
         return m;
@@ -2365,7 +2380,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         g.fillStyle = "#3b2a1c"; g.textAlign = "center"; g.textBaseline = "middle";
         lines.forEach((line, i) => {
           g.font = `bold ${line.size}px Georgia`;
-          g.fillText(line.text, c.width / 2, c.height * (i + 1) / (lines.length + 1));
+          g.fillText(line.text, c.width / 2, c.height * (i + 1) / (lines.length + 1), c.width - 28);
         });
         const tex = new T.CanvasTexture(c);
         tex.encoding = T.sRGBEncoding;
@@ -2398,131 +2413,58 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       zoo.add(gate);
       parkObstacles.push({ x: -39.13, z: 36.87, r: 0.3 }, { x: -36.87, z: 39.13, r: 0.3 });
 
-      // --- Animal models (simple, friendly shapes) ---
+      // --- Sculpted dinosaur models ---
       function eyes(group, y, z, spread, size) {
         [-spread, spread].forEach(x => addPart(group, new T.SphereGeometry(size, 8, 6), eyeMat, x, y, z));
       }
-      function buildTiger() {
+      function buildDinosaur(kind) {
         const root = new T.Group();
-        const orange = mat(0xe08a3c), cream = mat(0xf6e7cf);
-        const body = addPart(root, new T.CapsuleGeometry(0.42, 1.1, 6, 12), orange, 0, 0.75, 0);
-        body.rotation.x = Math.PI / 2;
-        [-0.3, 0, 0.3].forEach(z => {
-          const stripe = addPart(root, new T.TorusGeometry(0.43, 0.045, 6, 16, Math.PI), darkMat, 0, 0.77, z);
-          stripe.rotation.y = Math.PI / 2;
+        const longNeck = kind === "brachiosaurus", ceratopsian = kind === "triceratops", raptor = kind === "velociraptor";
+        const body = addPart(root, new T.SphereGeometry(0.78, 20, 16), skinMat, 0, longNeck ? 1.25 : ceratopsian ? 1.0 : 1.25, 0);
+        body.scale.set(longNeck ? 0.78 : ceratopsian ? 1.0 : 0.78, longNeck ? 0.82 : 0.78, longNeck ? 1.28 : 1.35);
+        addPart(root, new T.SphereGeometry(0.58, 16, 12), bellyMat, 0, body.position.y - 0.3, 0.25).scale.set(0.82, 0.42, 1.05);
+        if (longNeck) {
+          const neck = addPart(root, new T.CylinderGeometry(0.22, 0.42, 2.2, 14), skinMat, 0, 2.7, 0.55); neck.rotation.x = -0.12;
+        }
+        const legPairs = ceratopsian || longNeck ? [[-.48, .52], [.48, .52], [-.48, -.62], [.48, -.62]] : [[-.48, -.38], [.48, -.38]];
+        legPairs.forEach(([x,z]) => {
+          const frontLeg = z > 0;
+          const thigh = addPart(root, new T.SphereGeometry(ceratopsian ? .3 : .34, 14, 10), skinMat, x, longNeck && frontLeg ? .72 : .58, z);
+          thigh.scale.set(.82, longNeck && frontLeg ? 1.8 : 1.25, .95);
+          addPart(root, new T.SphereGeometry(.24, 12, 8), skinMat, x, .25, z + .12).scale.set(1, .52, 1.2);
+          for (let c=-1;c<=1;c++) addPart(root, new T.ConeGeometry(.045,.14,7), toothMat, x+c*.11,.17,z+.29);
         });
-        [[-0.25, 0.45], [0.25, 0.45], [-0.25, -0.45], [0.25, -0.45]].forEach(([x, z]) => addPart(root, new T.CylinderGeometry(0.11, 0.12, 0.55, 8), orange, x, 0.28, z));
+        if (raptor || kind === "trex") {
+          const armLength = raptor ? .48 : .25;
+          [-1,1].forEach(side => { const arm=addPart(root,new T.CylinderGeometry(.07,.11,armLength,8),skinMat,side*.48,1.45,.48); arm.rotation.z=side*.75; addPart(root,new T.ConeGeometry(.07,.2,9),toothMat,side*.6,1.2,.62); });
+        }
         const head = new T.Group();
-        head.position.set(0, 1.05, 0.85);
-        addPart(head, new T.SphereGeometry(0.38, 14, 10), orange, 0, 0, 0);
-        addPart(head, new T.SphereGeometry(0.2, 10, 8), cream, 0, -0.08, 0.28);
-        addPart(head, new T.SphereGeometry(0.06, 8, 6), darkMat, 0, 0, 0.45);
-        [-0.24, 0.24].forEach(x => addPart(head, new T.SphereGeometry(0.11, 8, 6), orange, x, 0.3, 0));
-        eyes(head, 0.1, 0.32, 0.13, 0.05);
+        head.position.set(0, longNeck ? 3.75 : ceratopsian ? 1.55 : 1.72, longNeck ? .7 : .95);
+        addPart(head,new T.SphereGeometry(ceratopsian?.48:.4,18,14),skinMat,0,0,0).scale.set(1.15,.9,1.1);
+        addPart(head,new T.SphereGeometry(.27,14,10),skinMat,0,-.17,.28).scale.set(1.35,.52,1.1);
+        addPart(head,new T.SphereGeometry(.25,14,10),bellyMat,0,-.3,.3).scale.set(1.2,.35,1);
+        [-.25,.25].forEach(x=>{ addPart(head,new T.SphereGeometry(.08,12,8),mat(0xffdf9f),x,.12,.29); addPart(head,new T.SphereGeometry(.043,10,8),eyeMat,x,.12,.35); });
+        for(let i=-2;i<=2;i++) addPart(head,new T.ConeGeometry(.045,.14,7),toothMat,i*.12,-.35,.5,[Math.PI,0,0]);
+        if(ceratopsian) {
+          const frill=addPart(head,new T.SphereGeometry(.64,18,12),scaleMat,0,.16,-.18); frill.scale.set(1,.88,.3);
+          [-.24,.24].forEach(x=>{ const horn=addPart(head,new T.ConeGeometry(.1,.52,10),toothMat,x,.42,.12); horn.rotation.x=-.5; });
+          addPart(head,new T.ConeGeometry(.11,.48,10),toothMat,0,.05,.62,[Math.PI/2,0,0]);
+        }
         root.add(head);
         const tail = new T.Group();
-        tail.position.set(0, 0.9, -0.95);
-        const tailMesh = addPart(tail, new T.CylinderGeometry(0.05, 0.07, 0.9, 6), orange, 0, 0.3, -0.25);
-        tailMesh.rotation.x = -0.7;
+        tail.position.set(0, body.position.y, -1.0);
+        const tailMesh = addPart(tail, new T.ConeGeometry(.34,1.65,12), skinMat,0,0,-.72); tailMesh.rotation.x=-Math.PI/2; tailMesh.scale.set(.7,.7,1);
         root.add(tail);
-        return { root, head, tail, ears: [] };
-      }
-      function buildElephant() {
-        const root = new T.Group();
-        const grey = mat(0x9aa0a6);
-        const earMat = new T.MeshStandardMaterial({ color: 0xb5b9bd, roughness: 0.85, side: T.DoubleSide });
-        const body = addPart(root, new T.SphereGeometry(1, 16, 12), grey, 0, 1.55, 0);
-        body.scale.set(0.95, 0.85, 1.25);
-        [[-0.5, 0.6], [0.5, 0.6], [-0.5, -0.6], [0.5, -0.6]].forEach(([x, z]) => addPart(root, new T.CylinderGeometry(0.26, 0.28, 1.0, 10), grey, x, 0.5, z));
-        const head = new T.Group();
-        head.position.set(0, 2.0, 1.2);
-        addPart(head, new T.SphereGeometry(0.62, 14, 10), grey, 0, 0, 0);
-        const trunk = addPart(head, new T.CylinderGeometry(0.12, 0.2, 1.1, 8), grey, 0, -0.55, 0.55);
-        trunk.rotation.x = 0.35;
-        eyes(head, 0.15, 0.52, 0.25, 0.06);
-        const ears = [-1, 1].map(side => {
-          const ear = new T.Group();
-          ear.position.set(side * 0.5, 0.05, -0.05);
-          const flap = addPart(ear, new T.CircleGeometry(0.55, 14), earMat, side * 0.35, 0, 0);
-          flap.rotation.y = side * 0.3;
-          head.add(ear);
-          return ear;
-        });
-        root.add(head);
-        const tail = new T.Group();
-        tail.position.set(0, 1.6, -1.2);
-        addPart(tail, new T.CylinderGeometry(0.04, 0.05, 0.6, 6), grey, 0, -0.3, 0);
-        root.add(tail);
-        return { root, head, tail, ears };
-      }
-      function buildKangaroo() {
-        const root = new T.Group();
-        const tan = mat(0xc08a5a), light = mat(0xe8c9a3);
-        const body = addPart(root, new T.SphereGeometry(0.55, 14, 10), tan, 0, 1.0, 0);
-        body.scale.set(0.9, 1.3, 0.85);
-        addPart(root, new T.SphereGeometry(0.3, 10, 8), light, 0, 0.85, 0.32);
-        addPart(root, new T.SphereGeometry(0.13, 8, 6), tan, 0, 1.0, 0.55); // joey peeking out
-        [-0.3, 0.3].forEach(x => {
-          const foot = addPart(root, new T.BoxGeometry(0.18, 0.12, 0.7), tan, x, 0.08, 0.15);
-          foot.castShadow = true;
-          addPart(root, new T.SphereGeometry(0.26, 10, 8), tan, x, 0.4, -0.05);
-          const arm = addPart(root, new T.CylinderGeometry(0.06, 0.06, 0.4, 6), tan, x * 0.8, 1.2, 0.35);
-          arm.rotation.x = 0.8;
-        });
-        const head = new T.Group();
-        head.position.set(0, 1.85, 0.1);
-        addPart(head, new T.SphereGeometry(0.27, 12, 10), tan, 0, 0, 0);
-        const snout = addPart(head, new T.SphereGeometry(0.15, 10, 8), light, 0, -0.06, 0.25);
-        snout.scale.z = 1.4;
-        [-0.14, 0.14].forEach(x => {
-          const ear = addPart(head, new T.ConeGeometry(0.08, 0.32, 8), tan, x, 0.32, -0.05);
-          ear.rotation.z = -x;
-        });
-        eyes(head, 0.06, 0.22, 0.1, 0.04);
-        root.add(head);
-        const tail = new T.Group();
-        tail.position.set(0, 0.6, -0.4);
-        const tailMesh = addPart(tail, new T.ConeGeometry(0.16, 1.2, 8), tan, 0, -0.25, -0.45);
-        tailMesh.rotation.x = -1.2;
-        root.add(tail);
-        return { root, head, tail, ears: [], hops: true };
-      }
-      function buildMonkey() {
-        const root = new T.Group();
-        const brown = mat(0x7a5236), face = mat(0xe3c2a0);
-        // Tree stump seat
-        addPart(root, new T.CylinderGeometry(0.55, 0.65, 0.8, 12), woodMat, 0, 0.4, 0);
-        const body = addPart(root, new T.SphereGeometry(0.36, 12, 10), brown, 0, 1.15, 0);
-        body.scale.y = 1.15;
-        [-0.22, 0.22].forEach(x => {
-          addPart(root, new T.SphereGeometry(0.13, 8, 6), brown, x, 0.85, 0.3);
-          const arm = addPart(root, new T.CylinderGeometry(0.05, 0.05, 0.45, 6), brown, x * 1.4, 1.1, 0.12);
-          arm.rotation.z = x > 0 ? -0.5 : 0.5;
-        });
-        const head = new T.Group();
-        head.position.set(0, 1.65, 0.05);
-        addPart(head, new T.SphereGeometry(0.27, 12, 10), brown, 0, 0, 0);
-        addPart(head, new T.SphereGeometry(0.18, 10, 8), face, 0, -0.04, 0.16);
-        [-0.28, 0.28].forEach(x => addPart(head, new T.SphereGeometry(0.1, 8, 6), face, x, 0.02, 0));
-        eyes(head, 0.04, 0.3, 0.07, 0.035);
-        root.add(head);
-        const tail = new T.Group();
-        tail.position.set(0, 1.0, -0.3);
-        const tailMesh = addPart(tail, new T.TorusGeometry(0.3, 0.04, 6, 14, Math.PI * 1.4), brown, 0, 0.1, -0.25);
-        tailMesh.rotation.y = Math.PI / 2;
-        root.add(tail);
+        if(raptor) for(const side of [-1,1]) { const claw=addPart(root,new T.ConeGeometry(.08,.46,9),toothMat,side*.42,.53,.1); claw.rotation.x=Math.PI; }
+        if(raptor) root.scale.setScalar(.78);
         return { root, head, tail, ears: [] };
       }
 
       const ANIMALS = [
-        { id: "zoo-tiger", name: "Tiger", emoji: "🐯", x: -45, z: 37, build: buildTiger, ground: 0x9cb070,
-          fact: "Tigers love to swim in cool water." },
-        { id: "zoo-elephant", name: "Elephant", emoji: "🐘", x: -37, z: 45, build: buildElephant, ground: 0xb7a882,
-          fact: "Elephants say hello with their trunks." },
-        { id: "zoo-kangaroo", name: "Kangaroo", emoji: "🦘", x: -53, z: 45, build: buildKangaroo, ground: 0xc9b07a,
-          fact: "Baby kangaroos ride in their mom's pouch." },
-        { id: "zoo-monkey", name: "Monkey", emoji: "🐒", x: -45, z: 53, build: buildMonkey, ground: 0x86a868,
-          fact: "Monkeys help their friends stay clean." }
+        { id: "zoo-t-rex", name: "T-Rex", emoji: "🦖", x: -45, z: 37, build: () => buildDinosaur("trex"), ground: 0x9cb070, fact: "T. rex had tiny arms and a strong bite." },
+        { id: "zoo-triceratops", name: "Triceratops", emoji: "🦕", x: -37, z: 45, build: () => buildDinosaur("triceratops"), ground: 0xb7a882, fact: "It had three horns and a large frill." },
+        { id: "zoo-velociraptor", name: "Velociraptor", emoji: "🦖", x: -53, z: 45, build: () => buildDinosaur("velociraptor"), ground: 0xc9b07a, fact: "It had a curved claw on each foot." },
+        { id: "zoo-brachiosaurus", name: "Brachiosaurus", emoji: "🦕", x: -45, z: 53, build: () => buildDinosaur("brachiosaurus"), ground: 0x86a868, fact: "Its front legs were longer than its back legs." }
       ];
       const fenceRadius = 3.2;
 
@@ -2565,7 +2507,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         sign.position.set(Math.sin(signAngle) * (fenceRadius + 0.8), 0, Math.cos(signAngle) * (fenceRadius + 0.8));
         sign.rotation.y = facing;
         addPart(sign, new T.CylinderGeometry(0.07, 0.07, 1.6, 6), woodMat, 0, 0.8, 0);
-        const board = makeSign([{ text: `${animal.emoji} ${animal.name}`, size: 92 }, { text: animal.fact, size: 34 }], 2.8, 1.2);
+        const board = makeSign([{ text: `${animal.emoji} ${animal.name}`, size: animal.name.length > 9 ? 60 : 82 }, { text: animal.fact, size: 30 }], 3.2, 1.3);
         board.position.set(0, 1.75, 0.1);
         board.rotation.x = -0.55; // Tilt back toward the overhead camera.
         sign.add(board);
@@ -2584,7 +2526,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       // Gentle idle motion: slow head turns, tail sways, ear flaps, small hops.
       // The render loop pauses when motion is off, so this stops too.
       landmarkAnimators.push(dt => {
-        if (calm()) return false;
+        if (calm() || !breezeOn()) return false;
         const t = performance.now() * 0.001;
         ANIMALS.forEach(animal => {
           const m = animal.model;
@@ -2614,6 +2556,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         registerInteractive(animal.model.root, {
           id: animal.id,
           name: animal.name,
+          getHeadRotation: () => animal.model.head.rotation.y,
           onInteract: () => greet(animal, "Ahaan")
         });
         return {

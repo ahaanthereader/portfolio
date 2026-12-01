@@ -123,14 +123,14 @@ const groups = {
       assert.ok(controlsTop >= navBottom, `${viewport.name}: controls panel starts below the nav`);
       await page.locator('#parkControlsOk').click();
 
-      const tiger = { id: 'zoo-tiger', x: -45, z: 37 };
+      const trex = { id: 'zoo-t-rex', x: -45, z: 37 };
       const standAt = (() => {
-        const dx = -45 - tiger.x, dz = 45 - tiger.z, distance = Math.hypot(dx, dz);
-        return { x: tiger.x + dx / distance * 4.6, z: tiger.z + dz / distance * 4.6 };
+        const dx = -45 - trex.x, dz = 45 - trex.z, distance = Math.hypot(dx, dz);
+        return { x: trex.x + dx / distance * 4.6, z: trex.z + dz / distance * 4.6 };
       })();
       await page.evaluate(({ x, z }) => window.Park3D.teleportAhaan(x, z), standAt);
-      await page.evaluate(({ x, z }) => window.Park3D.setCustomCamera({ x: x + 7, y: 20, z: z + 20 }, { x, y: 1, z }), tiger);
-      await page.waitForFunction(() => window.Park3D.getCurrentNearbyItem()?.id === 'zoo-tiger');
+      await page.evaluate(({ x, z }) => window.Park3D.setCustomCamera({ x: x + 7, y: 20, z: z + 20 }, { x, y: 1, z }), trex);
+      await page.waitForFunction(() => window.Park3D.getCurrentNearbyItem()?.id === 'zoo-t-rex');
       await page.locator('#actionPromptBtn').click();
       await page.waitForFunction(() => !document.querySelector('#ahaanBubble').hidden);
       assert.equal(await page.locator('#abLang').textContent(), 'Hindi · India', `${viewport.name}: Hindi greeting is active`);

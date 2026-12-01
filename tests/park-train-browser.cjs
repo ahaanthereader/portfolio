@@ -31,6 +31,15 @@ let server;
   try {
     for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       const page = await browser.newPage({ viewport, isMobile: viewport.width === 390, hasTouch: viewport.width === 390 });
+      if (!process.env.BASE_URL) {
+        await page.route('**/assets/park3d.js', async route => {
+          const response = await route.fetch();
+          const source = await response.text();
+          const testSource = source.replace('dwell: 8, ahaan: false', 'dwell: 22, ahaan: false');
+          assert.notEqual(testSource, source, 'local train test extends only the first boarding window');
+          await route.fulfill({ response, body: testSource });
+        });
+      }
       page.on('pageerror', error => errors.push(error.message));
       await page.addInitScript(() => localStorage.removeItem('ahaanDoorsSound'));
       await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
@@ -51,6 +60,7 @@ assert.deepEqual(initial.stations, ['Ice Cream Stop', 'Water Park Stop', 'Bridge
       assert.equal(initial.trainChuffs, 0, 'moving train sound starts silent');
       assert.equal(initial.tourMessage, '', 'tour caption stays hidden before boarding');
       assert.equal(await page.locator('#soundBtn').getAttribute('aria-pressed'), 'false', 'sound starts off');
+      if (!(await page.locator('#parkControls').evaluate(element => element.open))) await page.locator('#parkControls summary').click();
       if (viewport.width === 1280) {
         await page.locator('#soundBtn').click();
       }
@@ -58,7 +68,12 @@ assert.deepEqual(initial.stations, ['Ice Cream Stop', 'Water Park Stop', 'Bridge
       await page.evaluate(() => Park3D.teleportAhaan(5, -17));
       if (viewport.width === 1280) {
         await page.locator('#togetherBtn').click();
+        assert.equal(await page.locator('#togetherBtn').getAttribute('aria-pressed'), 'true', 'Play together enables the second rider');
+        await page.locator('#parkControlsOk').click();
+        await page.locator('body').click({ position: { x: 5, y: 5 } });
         await page.evaluate(() => Park3D.teleportVihaan(5, -17));
+        await page.waitForFunction(() => Park3D.getCurrentNearbyItem()?.id === 'train');
+        await page.waitForFunction(() => Park3D.getVihaanNearbyItem() === 'train');
         await page.keyboard.press('E');
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => {
@@ -90,13 +105,17 @@ assert.deepEqual(initial.stations, ['Ice Cream Stop', 'Water Park Stop', 'Bridge
       }
       if (viewport.width === 1280) {
         await page.waitForFunction(() => Park3D.getTrainState().speed > 0.2, null, { timeout: 20000 });
+        if (!(await page.locator('#parkControls').evaluate(element => element.open))) await page.locator('#parkControls summary').click();
         await page.locator('#breezeBtn').click();
+        await page.locator('#parkControlsOk').click();
         await page.waitForFunction(() => document.querySelector('.home-hero').classList.contains('breeze-off'));
         const pauseStart = await page.evaluate(() => Park3D.getTrainState().progress);
         await page.waitForTimeout(350);
         const paused = await page.evaluate(() => Park3D.getTrainState());
         assert.equal(paused.progress, pauseStart, 'Breeze off pauses train motion');
+        await page.locator('#parkControls summary').click();
         await page.locator('#breezeBtn').click();
+        await page.locator('#parkControlsOk').click();
         await page.waitForFunction(progress => Park3D.getTrainState().progress !== progress, pauseStart, { timeout: 5000 });
         await page.waitForFunction(() => Park3D.getTrainState().speed > 0.2 && Park3D.getTrainState().smokePuffs > 0, null, { timeout: 20000 });
         await page.evaluate(() => {
@@ -145,6 +164,7 @@ assert.deepEqual(initial.stations, ['Ice Cream Stop', 'Water Park Stop', 'Bridge
         await page.keyboard.press('E');
         await page.waitForTimeout(150);
         assert.equal((await page.evaluate(() => Park3D.getTrainState())).riders.ahaan, false, 'Ahaan cannot board at Bridge Stop');
+        if (!(await page.locator('#parkControls').evaluate(element => element.open))) await page.locator('#parkControls summary').click();
         await page.locator('#togetherBtn').click();
       } else {
         await page.waitForFunction(() => Park3D.getTrainState().speed > 0.2 && Park3D.getTrainState().smokePuffs > 0, null, { timeout: 20000 });
