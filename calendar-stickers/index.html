@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sticker Calendar · Ahaan's World</title>
+<meta name="description" content="Sticker Calendar — drag each special-day sticker onto its day on the calendar." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..700&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>" />
+<link rel="stylesheet" href="../assets/site.css" />
+<style>
+  .wrap-wide { max-width: 1320px; margin: 0 auto; padding: 0 18px; }
+  .sc-board {
+    display: grid;
+    grid-template-columns: 218px minmax(0, 1fr) 218px;
+    gap: 18px;
+    align-items: start;
+    margin: 14px 0 8px;
+  }
+  .sc-tray {
+    background: var(--paper-2);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sc-tray h3 {
+    margin: 0;
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--ink-soft);
+  }
+  .sticker {
+    border: 3px solid #ffffff;
+    outline: 1.5px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 4px 10px rgba(58, 46, 33, 0.14);
+    padding: 12px 10px 10px;
+    text-align: center;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: "Fredoka", system-ui, sans-serif;
+    color: #3a2e21;
+    transition: box-shadow 0.25s ease;
+  }
+  .sticker:hover { box-shadow: 0 7px 16px rgba(58, 46, 33, 0.18); }
+  .sticker:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
+  .sticker.selected { outline: 3.5px solid var(--forest); }
+  .sticker .ic { display: block; font-size: 2.35rem; line-height: 1.15; }
+  .sticker .nm { display: block; font-weight: 600; font-size: 1.04rem; margin-top: 2px; }
+  .sticker.dragging {
+    position: fixed;
+    z-index: 999;
+    margin: 0;
+    pointer-events: none;
+    cursor: grabbing;
+    box-shadow: 0 14px 30px rgba(58, 46, 33, 0.28);
+  }
+  .slot-ghost {
+    border: 2px dashed var(--line);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.35);
+  }
+  .slot-done {
+    border: 2px dashed var(--line);
+    border-radius: 18px;
+    padding: 12px 8px;
+    text-align: center;
+    color: var(--ink-soft);
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 0.95rem;
+    background: rgba(255, 255, 255, 0.45);
+  }
+  .sc-card {
+    background: var(--paper-2);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+  }
+  .sc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .sc-title {
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 1.55rem;
+    text-align: center;
+    flex: 1;
+  }
+  .sc-nav {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
+    background: #ffffff;
+    font-size: 1.25rem;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+    flex: none;
+  }
+  .sc-nav:hover:not(:disabled) { transform: scale(1.07); }
+  .sc-nav:disabled { opacity: 0.32; cursor: default; }
+  .sc-dow {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .sc-dow span {
+    text-align: center;
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+  .sc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .sc-cell {
+    background: #ffffff;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    min-height: 98px;
+    padding: 6px;
+  }
+  .sc-cell.empty { background: transparent; border: none; min-height: 0; }
+  .sc-cell.today { border-color: var(--gold); box-shadow: 0 0 0 2.5px rgba(232, 181, 74, 0.4); }
+  .sc-cell.dragover { border-color: var(--forest); background: #eef7f0; }
+  .sc-cell:focus-visible { outline: 3px solid var(--forest); outline-offset: 1px; }
+  .sc-cell .dnum {
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--ink-soft);
+  }
+  .mini {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 10px;
+    padding: 2.5px 6px;
+    margin-top: 4px;
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.68rem;
+    line-height: 1.25;
+    color: #3a2e21;
+    box-shadow: 0 1px 3px rgba(58, 46, 33, 0.15);
+    animation: sc-settle 0.35s ease;
+  }
+  @keyframes sc-settle { from { transform: scale(1.18); } to { transform: scale(1); } }
+  .sc-hint {
+    background: var(--paper-2);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm);
+    padding: 10px 20px;
+    text-align: center;
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 1.08rem;
+    margin: 12px auto 0;
+    max-width: 760px;
+  }
+  .sc-progress {
+    text-align: center;
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 1.05rem;
+    color: var(--ink-soft);
+    margin-top: 10px;
+  }
+  .sc-celebrate {
+    text-align: center;
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 1.65rem;
+    color: var(--forest-d);
+    background: #eef7f0;
+    border: 2px solid var(--forest);
+    border-radius: var(--radius);
+    padding: 20px 16px;
+    margin: 18px auto 0;
+    max-width: 760px;
+    animation: sc-fade 0.6s ease;
+  }
+  @keyframes sc-fade { from { opacity: 0; } to { opacity: 1; } }
+  .sc-reset-row { text-align: center; margin: 18px 0 6px; }
+  .sc-btn {
+    font-family: "Fredoka", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    padding: 10px 22px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+  }
+  .sc-btn:hover { background: var(--paper-2); }
+  @media (max-width: 980px) {
+    .sc-board { grid-template-columns: 1fr; }
+    .sc-tray { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+    .sc-tray h3 { flex: 1 1 100%; }
+    .sc-tray .sticker, .sc-tray .slot-done, .sc-tray .slot-ghost { flex: 1 1 138px; }
+    .sc-cell { min-height: 76px; }
+  }
+  @media (max-width: 480px) {
+    .sc-card { padding: 12px 10px; }
+    .sc-grid, .sc-dow { gap: 4px; }
+    .sc-cell { min-height: 62px; padding: 4px; border-radius: 10px; }
+    .sc-cell .dnum { font-size: 0.88rem; }
+    .mini { font-size: 0.58rem; padding: 2px 4px; }
+    .sc-title { font-size: 1.25rem; }
+    .sc-nav { width: 46px; height: 46px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sticker, .sc-nav { transition: none !important; }
+    .mini, .sc-celebrate { animation: none !important; }
+  }
+</style>
+</head>
+<body class="page-sticker-calendar">
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="brand"><span class="dot"></span>Ahaan's&nbsp;World</a>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu"><span></span><span></span><span></span></button>
+    <div class="nav-links" id="navLinks">
+      <div class="nav-group"><button type="button" class="nav-gbtn" aria-expanded="false" aria-controls="ng-read">📚 Read</button>
+        <div class="nav-pop" id="ng-read"><a href="../reading.html">Reading Nook</a><a href="../kindle.html">Kindle</a><a href="../library.html">Library</a><a href="../story.html">Story Studio</a><a href="../sketchbook.html">Country Book</a></div></div>
+      <div class="nav-group"><button type="button" class="nav-gbtn" aria-expanded="false" aria-controls="ng-explore">🧭 Explore</button>
+        <div class="nav-pop" id="ng-explore"><a href="../geography.html">Geography</a><a href="../quiz.html">Capitals Quiz</a><a href="../doors.html">Doors of the World</a><a href="../bells.html">Bells of the World</a></div></div>
+      <div class="nav-group"><button type="button" class="nav-gbtn" aria-expanded="false" aria-controls="ng-play">🎈 Play</button>
+        <div class="nav-pop" id="ng-play"><a href="../swing.html">The Swing</a><a href="../games.html">Games</a><a href="../music.html">Music</a><a href="../movies.html">Movies</a></div></div>
+      <div class="nav-group"><button type="button" class="nav-gbtn is-current" aria-expanded="false" aria-controls="ng-mine">⭐ My stuff</button>
+        <div class="nav-pop" id="ng-mine"><a href="../calendar.html">Calendar</a><a href="./" aria-current="page">Sticker Calendar</a><a href="../rewards.html">Rewards</a><a href="../journey.html">My Journey</a></div></div>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section id="sticker-calendar">
+  <div class="wrap-wide">
+    <div class="sec-head">
+      <div class="eyebrow">Days &amp; Plans</div>
+      <h2>My Sticker Calendar 🗓️</h2>
+      <p>All my special days turned into stickers! <b>Drag each sticker onto its day</b> on the calendar — the stickers live on <b>both sides</b>. Some days hide in other months, so use the <b>arrows</b> to go find them. You can also tap a sticker, then tap its day.</p>
+    </div>
+
+    <div class="sc-hint" id="hintBar">Pick a sticker and drag it to its day! 👇</div>
+    <div class="sc-progress" id="progressText">0 of 10 stickers placed</div>
+
+    <div class="sc-board">
+      <aside class="sc-tray" id="trayLeft" aria-label="Stickers, left side"><h3>⭐ Stickers</h3></aside>
+
+      <div class="sc-card">
+        <div class="sc-head">
+          <button class="sc-nav" id="calPrev" aria-label="Previous month">◀</button>
+          <div class="sc-title" id="calTitle">Month</div>
+          <button class="sc-nav" id="calNext" aria-label="Next month">▶</button>
+        </div>
+        <div class="sc-dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+        <div class="sc-grid" id="calGrid"><!-- days by JS --></div>
+      </div>
+
+      <aside class="sc-tray" id="trayRight" aria-label="Stickers, right side"><h3>⭐ Stickers</h3></aside>
+    </div>
+
+    <div class="sc-celebrate" id="celebrate" hidden>🎉 You did it, Ahaan! Every sticker found its day! 🎉</div>
+    <div class="sc-reset-row"><button class="sc-btn" id="resetBtn" type="button">↺ Start over</button></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>Thanks for visiting my world! 🌍</h2>
+    <p>Built with curiosity, books, and a really good swing.</p>
+    <div class="links">
+      <a href="../index.html">← Home</a> · <a href="#">Back to top ↑</a>
+    </div>
+    <div class="tiny">Made with ❤️ · placeholder content, ready for the real stuff.</div>
+  </div>
+</footer>
+
+<script src="../assets/shared.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ===== Special days — edit this list to change the stickers ===== */
+  var EVENTS = [
+    { id: "nye",       name: "New Year's Eve",    icon: "🎆", date: "2026-12-31", color: "#ffe3ec" },
+    { id: "kittu",     name: "Kittu's Birthday",  icon: "🎈", date: "2027-01-01", color: "#ffe9c9" },
+    { id: "newyear",   name: "New Year's Day",    icon: "🎉", date: "2027-01-01", color: "#e3f2ff" },
+    { id: "breakends", name: "Winter Break Ends", icon: "❄️", date: "2027-01-01", color: "#e6f7ff" },
+    { id: "sankranti", name: "Makar Sankranti",   icon: "🪁", date: "2027-01-14", color: "#fff3c4" },
+    { id: "pongal",    name: "Pongal",            icon: "🌾", date: "2027-01-15", color: "#e8f6df" },
+    { id: "mlk",       name: "MLK Day",           icon: "🕊️", date: "2027-01-18", color: "#e9e4ff" },
+    { id: "republic",  name: "Republic Day",      icon: "🇮🇳", date: "2027-01-26", color: "#ffe8d6" },
+    { id: "vasant",    name: "Vasant Panchami",   icon: "🌼", date: "2027-02-11", color: "#fff7cc" },
+    { id: "papa",      name: "Papa's Birthday",   icon: "🎂", date: "2027-09-29", color: "#ffd9e8" }
+  ];
+
+  var MONTHS = ["January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"];
+  var MIN = { y: 2026, m: 11 };  /* December 2026 */
+  var MAX = { y: 2027, m: 8 };   /* September 2027 */
+  var DEFAULT_HINT = "Pick a sticker and drag it to its day! 👇";
+  var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var view = { y: MIN.y, m: MIN.m };
+  var placed = {};
+  var placedCount = 0;
+  var selectedId = null;
+
+  var trayLeft = document.getElementById("trayLeft");
+  var trayRight = document.getElementById("trayRight");
+  var grid = document.getElementById("calGrid");
+  var title = document.getElementById("calTitle");
+  var hint = document.getElementById("hintBar");
+  var progressEl = document.getElementById("progressText");
+  var prevBtn = document.getElementById("calPrev");
+  var nextBtn = document.getElementById("calNext");
+  var celebrateEl = document.getElementById("celebrate");
+
+  function byId(id) { return document.getElementById(id); }
+  function evById(id) { for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].id === id) return EVENTS[i]; return null; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function dateStr(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d); }
+  function fmtLong(ds) { var p = ds.split("-"); return MONTHS[Number(p[1]) - 1] + " " + Number(p[2]); }
+
+  /* ===== Trays ===== */
+  function stickerEl(ev) {
+    var el = document.createElement("div");
+    el.className = "sticker";
+    el.id = "stk-" + ev.id;
+    el.setAttribute("data-id", ev.id);
+    el.style.background = ev.color;
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", ev.name + " sticker. Drag it to " + fmtLong(ev.date) + ", or press Enter and then pick the day.");
+    el.innerHTML = '<span class="ic">' + ev.icon + '</span><span class="nm">' + ev.name + "</span>";
+    el.addEventListener("pointerdown", onDragStart);
+    el.addEventListener("click", onStickerClick);
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSelect(ev.id); }
+    });
+    return el;
+  }
+  function doneChip(ev) {
+    var c = document.createElement("div");
+    c.className = "slot-done";
+    c.innerHTML = "✓ <span>" + ev.icon + " " + ev.name + "</span>";
+    return c;
+  }
+  function buildTrays() {
+    var heads = [trayLeft.querySelector("h3"), trayRight.querySelector("h3")];
+    trayLeft.innerHTML = ""; trayRight.innerHTML = "";
+    trayLeft.appendChild(heads[0]); trayRight.appendChild(heads[1]);
+    var half = Math.ceil(EVENTS.length / 2);
+    EVENTS.forEach(function (ev, i) {
+      var tray = i < half ? trayLeft : trayRight;
+      tray.appendChild(placed[ev.id] ? doneChip(ev) : stickerEl(ev));
+    });
+  }
+
+  /* ===== Calendar ===== */
+  function render() {
+    title.textContent = MONTHS[view.m] + " " + view.y;
+    prevBtn.disabled = view.y === MIN.y && view.m === MIN.m;
+    nextBtn.disabled = view.y === MAX.y && view.m === MAX.m;
+    grid.innerHTML = "";
+    var startDay = new Date(view.y, view.m, 1).getDay();
+    var days = new Date(view.y, view.m + 1, 0).getDate();
+    var now = new Date();
+    var todayDs = dateStr(now.getFullYear(), now.getMonth(), now.getDate());
+    var i, d;
+    for (i = 0; i < startDay; i++) {
+      var b = document.createElement("div");
+      b.className = "sc-cell empty";
+      grid.appendChild(b);
+    }
+    for (d = 1; d <= days; d++) {
+      (function (day) {
+        var ds = dateStr(view.y, view.m, day);
+        var cell = document.createElement("div");
+        cell.className = "sc-cell" + (ds === todayDs ? " today" : "");
+        cell.setAttribute("data-date", ds);
+        cell.tabIndex = 0;
+        cell.setAttribute("aria-label", MONTHS[view.m] + " " + day + ", " + view.y);
+        cell.innerHTML = '<div class="dnum">' + day + '</div><div class="cell-stickers"></div>';
+        cell.addEventListener("keydown", function (e) {
+          if ((e.key === "Enter" || e.key === " ") && selectedId) { e.preventDefault(); attemptPlace(selectedId, ds); }
+        });
+        grid.appendChild(cell);
+      })(d);
+    }
+    EVENTS.forEach(function (ev) { if (placed[ev.id]) addMini(ev); });
+  }
+  function stepMonth(dir) {
+    var t = view.y * 12 + view.m + dir;
+    if (t < MIN.y * 12 + MIN.m || t > MAX.y * 12 + MAX.m) return;
+    view = { y: Math.floor(t / 12), m: t % 12 };
+    render();
+  }
+  prevBtn.addEventListener("click", function () { stepMonth(-1); });
+  nextBtn.addEventListener("click", function () { stepMonth(1); });
+  function goTo(y, m) {
+    var t = y * 12 + m;
+    if (t < MIN.y * 12 + MIN.m) t = MIN.y * 12 + MIN.m;
+    if (t > MAX.y * 12 + MAX.m) t = MAX.y * 12 + MAX.m;
+    view = { y: Math.floor(t / 12), m: t % 12 };
+    render();
+  }
+
+  /* ===== Placing ===== */
+  function addMini(ev) {
+    var cell = grid.querySelector('[data-date="' + ev.date + '"]');
+    if (!cell) return;
+    var box = cell.querySelector(".cell-stickers");
+    var m = document.createElement("div");
+    m.className = "mini";
+    m.style.background = ev.color;
+    m.innerHTML = "<span>" + ev.icon + "</span><span>" + ev.name + "</span>";
+    box.appendChild(m);
+  }
+  function updateProgress() {
+    progressEl.textContent = placedCount + " of " + EVENTS.length + " stickers placed ⭐";
+  }
+  function showHintFor(ev) {
+    hint.textContent = ev.icon + " " + ev.name + " — find " + fmtLong(ev.date) + "! Use the arrows to flip months. 🧭";
+  }
+  function attemptPlace(id, ds) {
+    var ev = evById(id);
+    if (!ev || placed[id]) return false;
+    if (ev.date !== ds) {
+      hint.textContent = "Not quite — " + ev.icon + " " + ev.name + " lives on " + fmtLong(ev.date) + ". Try again! 💪";
+      return false;
+    }
+    placed[id] = true;
+    placedCount++;
+    if (selectedId === id) selectedId = null;
+    var stk = byId("stk-" + id);
+    if (stk && stk.closest(".sc-tray")) stk.replaceWith(doneChip(ev));
+    addMini(ev);
+    updateProgress();
+    if (placedCount === EVENTS.length) {
+      celebrateEl.hidden = false;
+      hint.textContent = "All done! You found every day! 🌟";
+    } else {
+      hint.textContent = "Yes! " + ev.icon + " " + ev.name + " found its day — " + fmtLong(ev.date) + "! 🎉";
+    }
+    return true;
+  }
+
+  /* ===== Tap-to-select fallback ===== */
+  function toggleSelect(id) {
+    if (placed[id]) return;
+    selectedId = selectedId === id ? null : id;
+    var all = document.querySelectorAll(".sticker.selected");
+    for (var i = 0; i < all.length; i++) all[i].classList.remove("selected");
+    if (selectedId) {
+      var el = byId("stk-" + id);
+      if (el) el.classList.add("selected");
+      showHintFor(evById(id));
+    } else {
+      hint.textContent = DEFAULT_HINT;
+    }
+  }
+  var suppressClick = false;
+  function onStickerClick(e) {
+    if (suppressClick) return;
+    toggleSelect(e.currentTarget.getAttribute("data-id"));
+  }
+  grid.addEventListener("click", function (e) {
+    var cell = e.target.closest ? e.target.closest(".sc-cell[data-date]") : null;
+    if (cell && selectedId) attemptPlace(selectedId, cell.getAttribute("data-date"));
+  });
+
+  /* ===== Drag (mouse + touch, Pointer Events) ===== */
+  var drag = null;
+  function cellAt(x, y) {
+    var t = document.elementFromPoint(x, y);
+    return t && t.closest ? t.closest(".sc-cell[data-date]") : null;
+  }
+  function onDragStart(e) {
+    var el = e.currentTarget;
+    var id = el.getAttribute("data-id");
+    if (placed[id]) return;
+    if (e.button !== undefined && e.button > 0) return;
+    var rect = el.getBoundingClientRect();
+    var ghost = document.createElement("div");
+    ghost.className = "slot-ghost";
+    ghost.style.height = rect.height + "px";
+    el.parentNode.insertBefore(ghost, el);
+    drag = {
+      id: id, el: el, ghost: ghost,
+      dx: e.clientX - rect.left, dy: e.clientY - rect.top,
+      sx: e.clientX, sy: e.clientY, moved: false
+    };
+    el.classList.add("dragging");
+    el.style.width = rect.width + "px";
+    el.style.left = rect.left + "px";
+    el.style.top = rect.top + "px";
+    document.body.appendChild(el);
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    showHintFor(evById(id));
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragEnd, { once: true });
+    window.addEventListener("pointercancel", onDragEnd, { once: true });
+  }
+  function onDragMove(e) {
+    if (!drag) return;
+    if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 8) drag.moved = true;
+    if (!drag.moved) return;
+    drag.el.style.left = (e.clientX - drag.dx) + "px";
+    drag.el.style.top = (e.clientY - drag.dy) + "px";
+    var cell = cellAt(e.clientX, e.clientY);
+    var over = document.querySelectorAll(".sc-cell.dragover");
+    for (var i = 0; i < over.length; i++) if (over[i] !== cell) over[i].classList.remove("dragover");
+    if (cell) cell.classList.add("dragover");
+  }
+  function resetDragStyle(el) {
+    el.classList.remove("dragging");
+    el.style.left = ""; el.style.top = ""; el.style.width = "";
+  }
+  function restoreDrag(d) {
+    d.ghost.replaceWith(d.el);
+    resetDragStyle(d.el);
+  }
+  function glideBack(d) {
+    if (REDUCED) { restoreDrag(d); return; }
+    var r = d.ghost.getBoundingClientRect();
+    d.el.style.transition = "left 0.35s ease, top 0.35s ease";
+    d.el.style.left = r.left + "px";
+    d.el.style.top = r.top + "px";
+    setTimeout(function () { d.el.style.transition = ""; restoreDrag(d); }, 390);
+  }
+  function onDragEnd(e) {
+    window.removeEventListener("pointermove", onDragMove);
+    var over = document.querySelectorAll(".sc-cell.dragover");
+    for (var i = 0; i < over.length; i++) over[i].classList.remove("dragover");
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (!d.moved) { restoreDrag(d); return; }  /* a tap — click handler selects */
+    suppressClick = true;
+    setTimeout(function () { suppressClick = false; }, 80);
+    var cell = (e.clientX !== undefined) ? cellAt(e.clientX, e.clientY) : null;
+    var ok = cell ? attemptPlace(d.id, cell.getAttribute("data-date")) : false;
+    if (ok) {
+      d.el.remove();
+      d.ghost.replaceWith(doneChip(evById(d.id)));
+    } else {
+      glideBack(d);
+    }
+  }
+
+  /* ===== Reset ===== */
+  byId("resetBtn").addEventListener("click", function () {
+    placed = {}; placedCount = 0; selectedId = null;
+    celebrateEl.hidden = true;
+    hint.textContent = DEFAULT_HINT;
+    buildTrays(); render(); updateProgress();
+  });
+
+  /* ===== Go! ===== */
+  buildTrays();
+  render();
+  updateProgress();
+
+  /* Tiny test/automation hook */
+  window.__stickers = { attemptPlace: attemptPlace, goTo: goTo, placed: placed, events: EVENTS };
+  if (/[?&]autotest=1/.test(location.search)) {
+    goTo(2027, 0);
+    var okCorrect = attemptPlace("kittu", "2027-01-01");
+    var wrongResult = attemptPlace("papa", "2027-01-01");
+    window.__autotestResult = {
+      correctAccepted: okCorrect === true,
+      wrongRejected: wrongResult === false,
+      placedCount: placedCount
+    };
+    hint.textContent = "TEST correct=" + okCorrect + " wrongRejected=" + (wrongResult === false) + " placed=" + placedCount;
+  }
+})();
+</script>
+</body>
+</html>
