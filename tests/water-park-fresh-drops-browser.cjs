@@ -87,7 +87,7 @@ const evidenceDir = process.env.EVIDENCE_DIR || '/tmp/ahaan-water-park-fresh-dro
 
       await page.goto(`${baseUrl}/index.html`, { waitUntil: 'commit' });
       await page.waitForFunction(() => document.querySelector('.fresh-drops-home [data-fresh-new]')?.hidden === false, null, { timeout: 10000 });
-      assert.equal(await page.locator('.fresh-drops-home').getAttribute('data-latest-date'), '2026-11-30');
+      assert.equal(await page.locator('.fresh-drops-home').getAttribute('data-latest-date'), '2026-12-29');
       assert.equal(await page.locator('.fresh-drops-home [data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: home card shows NEW`);
       assert.equal(await page.locator('.park-rides-nav').getAttribute('data-new-date'), '2026-11-30');
       assert.equal(await page.locator('.park-rides-nav [data-fresh-new]').getAttribute('hidden'), null, `${viewport.name}: Park rides menu shows NEW`);

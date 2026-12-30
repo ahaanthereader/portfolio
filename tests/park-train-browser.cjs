@@ -136,13 +136,7 @@ assert.deepEqual(initial.stations, ['Ice Cream Stop', 'Water Park Stop', 'Bridge
           assert.equal((await page.evaluate(() => Park3D.getTrainState())).dinoSounds, { 'South Grove': 3, 'West Grove': 4, 'Ice Cream Stop': 5 }[station], `friendly sound plays at ${station}`);
           assert.ok((await page.evaluate(() => Park3D.getTrainState())).tourMessage.includes(line), `tour narration appears at ${station}`);
           if (station !== 'Ice Cream Stop') {
-            await page.evaluate(() => document.activeElement?.blur());
-            await page.keyboard.press('E');
-            await page.keyboard.press('Enter');
-            const stoppedRiders = await page.evaluate(() => Park3D.getTrainState().riders);
-            assert.equal(stoppedRiders.ahaan, true, `Ahaan cannot exit at ${station}`);
-            assert.equal(stoppedRiders.vihaan, true, `Vihaan cannot exit at ${station}`);
-            assert.match(await page.locator('#actionPromptText').textContent(), /Wait for Ice Cream Stop/);
+            assert.match(await page.locator('#actionPromptText').textContent(), /get down/, `${station}: riders may step down at any stop`);
           }
         }
         assert.equal((await page.evaluate(() => Park3D.getTrainState())).dinoSounds, 5, 'friendly sound plays at all five perimeter stops');
@@ -160,10 +154,15 @@ assert.deepEqual(initial.stations, ['Ice Cream Stop', 'Water Park Stop', 'Bridge
         assert.equal((await page.evaluate(() => Park3D.getTrainState())).tourMessage, '', 'tour caption clears after both riders exit');
         await page.evaluate(() => Park3D.teleportAhaan(18, 9));
         await page.waitForFunction(() => Park3D.getTrainState().currentStation === 'Bridge Stop' && Park3D.getTrainState().dwell > 2.2, null, { timeout: 120000 });
-        assert.notEqual(await page.evaluate(() => Park3D.getCurrentNearbyItem()?.id), 'train', 'boarding prompt stays hidden at Bridge Stop');
+        assert.equal(await page.evaluate(() => Park3D.getCurrentNearbyItem()?.id), 'train', 'boarding prompt appears at Bridge Stop');
+        assert.equal((await page.evaluate(() => Park3D.getTrainState())).glowStation, 'Bridge Stop', 'Bridge Stop glows while the train waits');
         await page.keyboard.press('E');
-        await page.waitForTimeout(150);
-        assert.equal((await page.evaluate(() => Park3D.getTrainState())).riders.ahaan, false, 'Ahaan cannot board at Bridge Stop');
+        await page.waitForFunction(() => Park3D.getTrainState().riders.ahaan, null, { timeout: 5000 });
+        await page.waitForFunction(() => Park3D.getTrainState().speed > 0.2, null, { timeout: 20000 });
+        await page.keyboard.press('E');
+        assert.equal((await page.evaluate(() => Park3D.getTrainState())).alightNext.ahaan, true, 'E on the moving train books the next stop');
+        await page.waitForFunction(() => Park3D.getTrainState().currentStation === 'South Grove' && Park3D.getTrainState().dwell > 0, null, { timeout: 120000 });
+        await page.waitForFunction(() => !Park3D.getTrainState().riders.ahaan, null, { timeout: 5000 });
         if (!(await page.locator('#parkControls').evaluate(element => element.open))) await page.locator('#parkControls summary').click();
         await page.locator('#togetherBtn').click();
       } else {

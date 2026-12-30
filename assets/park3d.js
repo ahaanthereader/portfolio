@@ -18,6 +18,7 @@
   // Sensory-friendly audio settings: silent until enabled
   const SKEY = "ahaanDoorsSound";
   let soundOn = false, soundVol = null, chopperSoundActive = false;
+  let soundUnlocked = false;
   try {
     const s = JSON.parse(localStorage.getItem(SKEY));
     if (s) soundOn = !!s.on;
@@ -27,14 +28,23 @@
   if (soundVol !== null && window.AhaanAudio) window.AhaanAudio.setVolume(soundVol / 100);
 
   const soundBtn = document.getElementById("soundBtn");
+  const soundNavBtn = document.getElementById("soundNavBtn");
   function syncSoundUI() {
-    if (!soundBtn) return;
-    soundBtn.setAttribute("aria-pressed", String(soundOn));
-    soundBtn.textContent = "🔔 Sound: " + (soundOn ? "on" : "off");
+    if (soundBtn) {
+      soundBtn.setAttribute("aria-pressed", String(soundOn));
+      soundBtn.textContent = "🔔 Sound: " + (soundOn ? "on" : "off");
+    }
+    if (soundNavBtn) {
+      soundNavBtn.textContent = soundOn ? "🔊" : "🔇";
+      soundNavBtn.setAttribute("aria-pressed", String(soundOn));
+      soundNavBtn.setAttribute("aria-label", soundOn ? "Sound is on - tap to turn it off" : "Sound is off - tap to turn it on");
+    }
     if (window.AhaanAudio) window.AhaanAudio.setMuted(!soundOn);
   }
   if (soundBtn) {
     soundBtn.addEventListener("click", () => {
+      soundUnlocked = true;
+      if (window.AhaanAudio && window.AhaanAudio.unlock) window.AhaanAudio.unlock();
       soundOn = !soundOn;
       try { localStorage.setItem(SKEY, JSON.stringify({ on: soundOn, vol: soundVol === null ? 60 : soundVol })); } catch (e) {}
       syncSoundUI();
@@ -46,6 +56,44 @@
       }
     });
     syncSoundUI();
+  }
+
+  // Why the park was silent: sound started OFF and the only switch lived
+  // inside the Controls panel, so normal play never turned it on. Now the
+  // first tap on the park itself (or on a nav weather button) unlocks the
+  // audio and turns sound ON - unless Ahaan has explicitly switched it off.
+  function unlockAudio() {
+    if (soundUnlocked) return;
+    soundUnlocked = true;
+    if (window.AhaanAudio && window.AhaanAudio.unlock) window.AhaanAudio.unlock();
+    let hasPref = false, prefOn = false;
+    try {
+      const s = JSON.parse(localStorage.getItem(SKEY));
+      if (s && typeof s.on === "boolean") { hasPref = true; prefOn = s.on; }
+    } catch (e) {}
+    if (!hasPref || prefOn) {
+      if (!soundOn) { soundOn = true; syncSoundUI(); }
+      if (window.AhaanAudio && window.AhaanAudio.unlock) window.AhaanAudio.unlock();
+      if (soundOn && chopperSoundActive && window.AhaanAudio) window.AhaanAudio.startRotor();
+    }
+  }
+  const parkCanvasEl = document.getElementById("parkCanvas");
+  if (parkCanvasEl) parkCanvasEl.addEventListener("pointerdown", unlockAudio);
+  if (soundNavBtn) {
+    soundNavBtn.addEventListener("click", () => {
+      soundUnlocked = true;
+      soundOn = !soundOn;
+      try { localStorage.setItem(SKEY, JSON.stringify({ on: soundOn, vol: soundVol === null ? 60 : soundVol })); } catch (e) {}
+      syncSoundUI();
+      if (window.AhaanAudio && window.AhaanAudio.unlock) window.AhaanAudio.unlock();
+      if (soundOn && window.AhaanAudio) {
+        window.AhaanAudio.bell(523.25, 0, 0.08);
+        if (chopperSoundActive) window.AhaanAudio.startRotor();
+      } else if (window.AhaanAudio) {
+        window.AhaanAudio.stopRotor();
+        if (window.AhaanAudio.setWeatherLevels) window.AhaanAudio.setWeatherLevels(0, 0);
+      }
+    });
   }
 
   function playSound(type) {
@@ -81,6 +129,7 @@
       window.AhaanAudio.bell(392.00, 0, 0.05);
     } else if (type === "thunder") {
       window.AhaanAudio.strike(73.42, { decay: 2.8, peak: 0.045, attack: 0.18, partials: [[1, 1, 1], [1.47, 0.28, 0.9], [2.01, 0.12, 0.8]] });
+      window.AhaanAudio.strike(55.00, { when: 0.38, decay: 3.6, peak: 0.03, attack: 0.3, partials: [[1, 1, 1], [1.5, 0.22, 0.85]] });
     } else if (type === "bounce") {
       window.AhaanAudio.strike(196.00, {
         decay: 0.28,
@@ -140,9 +189,22 @@
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 1.05;
+    let parkComposer = null;
+    let waterCubeCam = null;
+    const causticsTextures = [];
+    let realismFrame = 0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // Software renderers (headless test shells, CI) get a lighter path so
+    // the world stays responsive there; real GPUs get the full pass.
+    let parkSoftwareGL = false;
+    try {
+      const glCtx = renderer.getContext();
+      const dbgExt = glCtx.getExtension("WEBGL_debug_renderer_info");
+      const rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) || "") : "";
+      parkSoftwareGL = /swiftshader|llvmpipe|software rasterizer/i.test(rendererName);
+    } catch (e) { parkSoftwareGL = false; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
     const scene = new T.Scene();
@@ -173,7 +235,9 @@
     scene.add(hemi);
     const sun = new T.DirectionalLight(0xfff5e2, 1.35);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(parkSoftwareGL ? 2048 : 4096, parkSoftwareGL ? 2048 : 4096);
+    sun.shadow.bias = -0.00025;
+    sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58, near: 1, far: 150 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.0003;
@@ -181,7 +245,7 @@
     scene.add(sun);
 
     // Warm golden rim light for specular depth on trees and landmarks
-    const rimSun = new T.DirectionalLight(0xf2e0c9, 0.40);
+    const rimSun = new T.DirectionalLight(0xf2e0c9, 0.55);
     rimSun.position.set(30, 24, -32);
     scene.add(rimSun);
 
@@ -199,6 +263,18 @@
     let stormClock = 0;
     let lightningGlow = 0;
     let nextLightning = 9;
+    let rainMix = 0;
+    let wetMix = 0;
+    let stormMix = 0;
+    let lightningT = -1;
+    let lightningPeak = 0.3;
+    let thunderTimer = -1;
+    let weatherSoundClock = 0;
+    const rainSplashes = [];
+    let rainMaterialRef = null;
+    const parkWaterMats = [];
+    let parkNoiseTex = null;
+    let parkNormalTex = null;
     const parkLights = [];
     const parkPuddles = [];
     const rainDrops = [];
@@ -213,6 +289,7 @@
     let previousCloudy = null;
     const setDayControl = () => {
       dayMode = dayModeControl.value;
+      syncWeatherButtons();
       quickDayButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.parkDay === dayMode)));
       dayClock = 0;
       if (calm() && dayMode !== "auto") {
@@ -230,11 +307,35 @@
     }));
     const setWeatherControl = () => {
       weatherMode = weatherModeControl.value;
+      syncWeatherButtons();
       if (calm()) { updateParkWeather(0); render(); }
       else wake();
     };
     if (dayModeControl) dayModeControl.addEventListener("change", setDayControl);
     if (weatherModeControl) weatherModeControl.addEventListener("change", setWeatherControl);
+    // Big weather buttons in the nav bar - one tap switches the weather
+    // right away (and unlocks the park's sound, like a first tap should).
+    const weatherQuickBtns = [...document.querySelectorAll("[data-weather-quick]")];
+    const dayQuickBtns = [...document.querySelectorAll("[data-day-quick]")];
+    function syncWeatherButtons() {
+      weatherQuickBtns.forEach(button => button.setAttribute("aria-pressed", String(weatherMode === button.dataset.weatherQuick)));
+      dayQuickBtns.forEach(button => button.setAttribute("aria-pressed", String(dayMode === "night")));
+    }
+    weatherQuickBtns.forEach(button => button.addEventListener("click", () => {
+      unlockAudio();
+      if (!weatherModeControl) return;
+      weatherModeControl.value = button.dataset.weatherQuick;
+      weatherModeControl.dispatchEvent(new Event("change", { bubbles: true }));
+      syncWeatherButtons();
+    }));
+    dayQuickBtns.forEach(button => button.addEventListener("click", () => {
+      unlockAudio();
+      if (!dayModeControl) return;
+      dayModeControl.value = dayMode === "night" ? "day" : "night";
+      dayModeControl.dispatchEvent(new Event("change", { bubbles: true }));
+      syncWeatherButtons();
+    }));
+    syncWeatherButtons();
     function updateParkSky(dt) {
       if (dayMode === "auto") dayClock = (dayClock + dt / 240) % 1;
       const targetPhase = dayMode === "auto" ? dayClock * 3 : ({ day: 0, evening: 1, night: 2 }[dayMode] || 0);
@@ -284,36 +385,91 @@
       const stormy = activeWeather === "stormy";
       const cloudy = ["cloudy", "heavy-rain", "stormy"].includes(activeWeather);
       rainRippleBoost = raining ? (heavyRain ? 2.15 : 1.55) : 1;
+      rainMix += ((raining ? 1 : 0) - rainMix) * Math.min(1, dt * (raining ? 0.9 : 0.5));
+      if (!raining && rainMix < 0.002) rainMix = 0;
+      stormMix += ((stormy ? 1 : 0) - stormMix) * Math.min(1, dt * 0.55);
+      if (!stormy && stormMix < 0.002) stormMix = 0;
+      wetMix += ((raining ? 1 : 0) - wetMix) * Math.min(1, dt * (raining ? 0.22 : 0.045));
+      if (!raining && wetMix < 0.002) wetMix = 0;
+      if (scene.fog) {
+        const fogNear = 36 - rainMix * 6 - stormMix * 6;
+        const fogFar = 120 - rainMix * 26 - stormMix * 20;
+        scene.fog.near += (fogNear - scene.fog.near) * Math.min(1, dt * 2);
+        scene.fog.far += (fogFar - scene.fog.far) * Math.min(1, dt * 2);
+      }
+      if (groundMat) {
+        groundMat.color.setScalar(1 - 0.2 * wetMix);
+        groundMat.roughness = 1 - 0.38 * wetMix;
+        groundMat.envMapIntensity = 0.32 + 0.85 * wetMix;
+      }
       if (stormy && !calm()) {
         stormClock += dt;
-        lightningGlow = Math.max(0, lightningGlow - dt * 0.28);
+        // Distant lightning behind clouds: one slow, soft swell of light -
+        // ~0.45s fade in, a brief hold, ~1s fade out. Never a strobe.
+        if (lightningT >= 0) {
+          lightningT += dt;
+          let env = 0;
+          if (lightningT < 0.45) { const u = lightningT / 0.45; env = u * u * (3 - 2 * u); }
+          else if (lightningT < 0.65) env = 1;
+          else if (lightningT < 1.7) { const u = 1 - (lightningT - 0.65) / 1.05; env = u * u * (3 - 2 * u); }
+          else lightningT = -1;
+          lightningGlow = lightningPeak * Math.max(0, env);
+        } else lightningGlow = 0;
         nextLightning -= dt;
-        if (nextLightning <= 0) {
-          lightningGlow = 0.3;
-          nextLightning = 10 + Math.random() * 7;
+        if (nextLightning <= 0 && lightningT < 0) {
+          lightningT = 0;
+          lightningPeak = 0.24 + Math.random() * 0.08;
+          thunderTimer = 0.9 + Math.random() * 1.1; // thunder rolls in AFTER the light
+          nextLightning = 11 + Math.random() * 8;
+        }
+      } else { stormClock = 0; lightningGlow = 0; lightningT = -1; nextLightning = 9; }
+      if (thunderTimer > 0) {
+        thunderTimer -= dt;
+        if (thunderTimer <= 0) {
+          thunderTimer = -1;
           if (soundOn) playSound("thunder");
         }
-      } else { stormClock = 0; lightningGlow = 0; nextLightning = 9; }
+      }
       if (stormy) {
         hemi.intensity = Math.max(0.24, hemi.intensity * 0.58) + lightningGlow;
         sun.intensity *= 0.52;
+      } else if (rainMix > 0.01) {
+        sun.intensity *= 1 - rainMix * 0.16;
+        hemi.intensity *= 1 - rainMix * 0.08;
       }
-      renderer.toneMappingExposure = parkBaseExposure * (stormy ? 0.66 + lightningGlow * 0.3 : 1);
+      renderer.toneMappingExposure = parkBaseExposure * (stormy ? 0.66 + lightningGlow * 0.3 : 1 - rainMix * 0.07);
       const rainCenterX = A ? A.rig.position.x : 0;
       const rainCenterZ = A ? A.rig.position.z : 0;
+      const windSlope = stormy ? 0.2 : heavyRain ? 0.11 : 0.05;
+      const visibleTarget = heavyRain ? rainDrops.length : Math.floor(rainDrops.length * 0.62);
+      if (rainMaterialRef) rainMaterialRef.opacity = 0.62 * Math.max(raining ? 0.25 : 0, rainMix);
       rainDrops.forEach((drop, dropIndex) => {
-        drop.visible = raining && !calm() && dropIndex < (heavyRain ? rainDrops.length : 18);
+        drop.visible = raining && !calm() && dropIndex < visibleTarget;
         if (!drop.visible) return;
         const data = drop.userData;
-        drop.position.set(rainCenterX + data.x + (stormy ? stormClock * 1.8 : heavyRain ? weatherClock * 0.35 : 0), data.y, rainCenterZ + data.z);
-        drop.scale.set(heavyRain ? 1.4 : 1, heavyRain ? 1.35 : 1, 1);
-        drop.rotation.z = stormy ? -0.28 : heavyRain ? -0.1 : 0;
-        data.y -= data.speed * dt * (heavyRain ? 1.55 : 1);
+        drop.position.set(rainCenterX + data.x + data.y * windSlope + (stormy ? Math.sin(stormClock * 0.7 + data.speed) * 0.6 : 0), data.y, rainCenterZ + data.z);
+        drop.scale.set(1, data.len * (heavyRain ? 1.3 : 1), 1);
+        drop.rotation.z = Math.atan(windSlope) * 0.9;
+        data.y -= data.speed * dt * (heavyRain ? 1.5 : 1);
         if (data.y < 0.5) {
-          data.y = 5 + (data.x % 3);
-          data.x = Math.sin(weatherClock + data.speed) * 9;
-          data.z = Math.cos(weatherClock * 0.7 + data.speed) * 9;
+          data.y = 5.5 + (data.x % 3);
+          data.x = Math.sin(weatherClock * 1.3 + data.speed * 7) * 10;
+          data.z = Math.cos(weatherClock * 0.9 + data.speed * 5) * 10;
         }
+      });
+      rainSplashes.forEach(ring => {
+        const data = ring.userData;
+        ring.visible = raining && !calm() && rainMix > 0.05;
+        if (!ring.visible) return;
+        data.phase += dt * 1.5;
+        if (data.phase >= 1) {
+          data.phase = 0;
+          data.x = Math.sin(weatherClock * 2.1 + ring.id * 1.7) * 10;
+          data.z = Math.cos(weatherClock * 1.6 + ring.id * 2.3) * 10;
+        }
+        ring.position.set(rainCenterX + data.x, 0.47, rainCenterZ + data.z);
+        ring.scale.setScalar(0.55 + data.phase * 1.7);
+        ring.material.opacity = (1 - data.phase) * 0.5 * rainMix;
       });
       parkPuddles.forEach(item => {
         item.level = Math.max(0, Math.min(1, item.level + (raining ? dt * (heavyRain ? 0.42 : 0.22) : activeWeather === "sunny" ? -dt * 0.08 : 0)));
@@ -333,6 +489,18 @@
           if (node.isMesh && node.material && node.material.color && node.geometry.type === "SphereGeometry") node.material.color.set(stormy ? 0x718395 : cloudy ? 0xb5c0c8 : 0xffffff);
         }));
         previousCloudy = activeWeather;
+      }
+      weatherSoundClock += dt;
+      if (weatherSoundClock > 0.25) {
+        weatherSoundClock = 0;
+        if (window.AhaanAudio && window.AhaanAudio.setWeatherLevels) {
+          if (soundOn && (rainMix > 0.03 || stormMix > 0.03)) {
+            window.AhaanAudio.startWeather();
+            window.AhaanAudio.setWeatherLevels(rainMix * (heavyRain ? 1 : 0.7), Math.min(1, stormMix * 0.85 + rainMix * 0.22));
+          } else {
+            window.AhaanAudio.setWeatherLevels(0, 0);
+          }
+        }
       }
       return raining || weatherMode === "auto" || stormy;
     }
@@ -592,6 +760,56 @@
     ground.receiveShadow = true;
     ground.position.y = 0;
     mapGroup.add(ground);
+    // Procedural detail for the lawn: gentle noise variation, a roughness
+    // map and a generated normal map (Sobel) so the grass reads up close -
+    // and sheens when the rain wets it.
+    try {
+      const noiseCanvas = document.createElement("canvas");
+      noiseCanvas.width = noiseCanvas.height = 256;
+      const nctx = noiseCanvas.getContext("2d");
+      nctx.fillStyle = "#d8d8d8";
+      nctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1000; i++) {
+        const nx = Math.random() * 256, ny = Math.random() * 256, nr = 3 + Math.random() * 13;
+        const shade = 190 + Math.floor(Math.random() * 60);
+        const grad = nctx.createRadialGradient(nx, ny, 0, nx, ny, nr);
+        grad.addColorStop(0, `rgba(${shade},${shade},${shade},0.5)`);
+        grad.addColorStop(1, "rgba(216,216,216,0)");
+        nctx.fillStyle = grad;
+        nctx.beginPath(); nctx.arc(nx, ny, nr, 0, Math.PI * 2); nctx.fill();
+      }
+      const imgData = nctx.getImageData(0, 0, 256, 256);
+      const normalCanvas = document.createElement("canvas");
+      normalCanvas.width = normalCanvas.height = 256;
+      const normCtx = normalCanvas.getContext("2d");
+      const normImg = normCtx.createImageData(256, 256);
+      const heightAt = (hx, hy) => imgData.data[(((hy + 256) % 256) * 256 + ((hx + 256) % 256)) * 4];
+      for (let yy = 0; yy < 256; yy++) {
+        for (let xx = 0; xx < 256; xx++) {
+          const ddx = (heightAt(xx - 1, yy) - heightAt(xx + 1, yy)) / 255 * 1.6;
+          const ddy = (heightAt(xx, yy - 1) - heightAt(xx, yy + 1)) / 255 * 1.6;
+          const inv = 1 / Math.hypot(ddx, ddy, 1);
+          const idx = (yy * 256 + xx) * 4;
+          normImg.data[idx] = (-ddx * inv * 0.5 + 0.5) * 255;
+          normImg.data[idx + 1] = (ddy * inv * 0.5 + 0.5) * 255;
+          normImg.data[idx + 2] = (inv * 0.5 + 0.5) * 255;
+          normImg.data[idx + 3] = 255;
+        }
+      }
+      normCtx.putImageData(normImg, 0, 0);
+      parkNoiseTex = new T.CanvasTexture(noiseCanvas);
+      parkNoiseTex.wrapS = parkNoiseTex.wrapT = T.RepeatWrapping;
+      parkNoiseTex.repeat.set(20, 20);
+      parkNormalTex = new T.CanvasTexture(normalCanvas);
+      parkNormalTex.wrapS = parkNormalTex.wrapT = T.RepeatWrapping;
+      parkNormalTex.repeat.set(20, 20);
+      groundMat.bumpMap = parkNoiseTex;
+      groundMat.bumpScale = 0.05;
+      groundMat.roughnessMap = parkNoiseTex;
+      groundMat.normalMap = parkNormalTex;
+      groundMat.normalScale = new T.Vector2(0.32, 0.32);
+      groundMat.needsUpdate = true;
+    } catch (e) {}
 
     // Build state parcel tiles and 3D landmarks
     const stateMeshes = [];
@@ -842,14 +1060,25 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         parkPuddles.push({ puddle, ring, level: 0, ripple: 0 });
       });
 
-      const rainMat = new T.MeshBasicMaterial({ color: 0x90b9ce, transparent: true, opacity: 0.72, depthWrite: false });
-      const rainGeo = new T.BoxGeometry(0.07, 1.05, 0.04);
-      for (let i = 0; i < 48; i++) {
+      const rainMat = new T.MeshBasicMaterial({ color: 0xa9c9dc, transparent: true, opacity: 0, depthWrite: false });
+      rainMaterialRef = rainMat;
+      const rainGeo = new T.BoxGeometry(0.045, 1.25, 0.03);
+      for (let i = 0; i < 170; i++) {
         const drop = new T.Mesh(rainGeo, rainMat);
         drop.visible = false;
-        drop.userData = { x: Math.sin(i * 19.7) * 9, z: Math.cos(i * 13.1) * 9, y: 2 + (i % 6) * 0.7, speed: 4 + (i % 4) * 0.6 };
+        drop.userData = { x: Math.sin(i * 19.7) * 10, z: Math.cos(i * 13.1) * 10, y: 2 + (i % 6) * 0.7, speed: 5.5 + (i % 7) * 0.75, len: 0.7 + (i % 5) * 0.18 };
         parent.add(drop);
         rainDrops.push(drop);
+      }
+      const splashGeo = new T.RingGeometry(0.1, 0.17, 14);
+      for (let i = 0; i < 36; i++) {
+        const splashMat = new T.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0, depthWrite: false });
+        const ring = new T.Mesh(splashGeo, splashMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.visible = false;
+        ring.userData = { x: Math.sin(i * 31.7) * 10, z: Math.cos(i * 23.3) * 10, phase: (i % 9) / 9 };
+        parent.add(ring);
+        rainSplashes.push(ring);
       }
     }
 
@@ -1036,6 +1265,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         transparent: true,
         opacity: 0.88
       });
+      parkWaterMats.push(waterMat);
       lazyRiverWater = new T.Mesh(waterGeo, waterMat);
       lazyRiverWater.position.y = 0.16;
       riverGroup.add(lazyRiverWater);
@@ -2336,6 +2566,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       const mat = color => new T.MeshStandardMaterial({ color, roughness: 0.85 });
       const woodMat = mat(0x8a6240);
       const gravelMat = mat(0xd9c7a2);
+      if (parkNoiseTex) { gravelMat.bumpMap = parkNoiseTex; gravelMat.bumpScale = 0.04; gravelMat.normalMap = parkNormalTex; gravelMat.normalScale = new T.Vector2(0.3, 0.3); }
       const darkMat = mat(0x2b2721);
       const eyeMat = mat(0x1d1a17);
       const skinCanvas = document.createElement("canvas");
@@ -2583,7 +2814,9 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
 
     function buildWaterPark(parent, T) {
       const waterMat = new T.MeshStandardMaterial({ color: 0x65c8d2, roughness: 0.28, metalness: 0.08, transparent: true, opacity: 0.86 });
+      parkWaterMats.push(waterMat);
       const paleWaterMat = new T.MeshStandardMaterial({ color: 0x8de0df, roughness: 0.3, transparent: true, opacity: 0.9 });
+      parkWaterMats.push(paleWaterMat);
       const stoneMat = new T.MeshStandardMaterial({ color: 0xe4d4b4, roughness: 0.94 });
       const woodMat = new T.MeshStandardMaterial({ color: 0x9b6947, roughness: 0.88 });
       const rideData = [
@@ -3269,6 +3502,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     let togetherEnabled = false;
     let vihaanAngle = 0;
     let vihaanWalking = false;
+    let vihaanTargetPos = null;
     let vihaanWaveTimer = 0;
     let vihaanExiting = false;
     let vihaanExitTimeout = 0;
@@ -3279,9 +3513,14 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       const horizontalSpan = 2 * Math.tan(20 * Math.PI / 180) * cameraDistance * Math.min(camera.aspect, 1.25);
       return Math.max(4, horizontalSpan - 7);
     }
+    // The park meadow is a 180x180 lawn. A soft invisible wall a little
+    // inside its edge keeps the boys - on foot or click-travelling - from
+    // wandering off the grass into the grey beyond and getting lost.
+    const GRASS_LIMIT = 84;
+    const clampGrass = value => Math.max(-GRASS_LIMIT, Math.min(GRASS_LIMIT, value));
     function moveActor(actor, dx, dz) {
-      const nextX = actor.rig.position.x + dx;
-      const nextZ = actor.rig.position.z + dz;
+      const nextX = clampGrass(actor.rig.position.x + dx);
+      const nextZ = clampGrass(actor.rig.position.z + dz);
       if (togetherEnabled && Math.hypot(nextX - (actor === A ? V.rig.position.x : A.rig.position.x), nextZ - (actor === A ? V.rig.position.z : A.rig.position.z)) > maxPlayerSeparation()) return false;
       actor.rig.position.x = nextX;
       actor.rig.position.z = nextZ;
@@ -4388,6 +4627,11 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       signContext.fillText(station.name, signCanvas.width / 2, signCanvas.height / 2, 300);
       const signTexture = new T.CanvasTexture(signCanvas);
       signTexture.encoding = T.sRGBEncoding;
+      const glowRing = new T.Mesh(new T.RingGeometry(1.6, 2.3, 40), new T.MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
+      glowRing.rotation.x = -Math.PI / 2;
+      glowRing.position.y = 0.37;
+      platform.add(glowRing);
+      station.glowRing = glowRing;
       const sign = new T.Mesh(new T.PlaneGeometry(2.1, 0.64), new T.MeshBasicMaterial({ map: signTexture, side: T.DoubleSide }));
       sign.position.set(0, 1.45, -1.95);
       sign.rotation.y = Math.PI / 2;
@@ -4526,6 +4770,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     }
     const trainCars = [makeTrainCarriage(true), makeTrainCarriage(), makeTrainCarriage()];
     mapGroup.add(trainRoot);
+    registerInteractive(trainRoot, { name: "Dino Train", trainStop: true });
     function setTrainRider(actor, seated) {
       actor.leftArm.arm.rotation.set(seated ? -0.7 : 0, 0, seated ? 0.12 : actor.leftArm.rest);
       actor.wavingArm.arm.rotation.set(seated ? -0.7 : 0, 0, seated ? -0.12 : actor.wavingArm.rest);
@@ -4598,8 +4843,8 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       actor.rig.position.set(seatX, 0.52, seatZ);
       actor.rig.rotation.set(0, heading + Math.PI, 0);
     }
-    const trainStopAllowsRiderExit = () => ["Ice Cream Stop", "Water Park Stop"].includes(trainStations[trainState.currentStation]?.name) && trainState.dwell > 0;
-    const trainStopAllowsBoarding = () => trainStations[trainState.currentStation]?.name === "Ice Cream Stop" && trainState.dwell > 0;
+    const trainStopAllowsRiderExit = () => trainState.dwell > 0;
+    const trainStopAllowsBoarding = () => trainState.dwell > 0;
     function boardTrain(actor) {
       if (!actor || !trainStopAllowsBoarding() || (actor === V && !togetherEnabled)) return false;
       const station = trainStations[trainState.currentStation];
@@ -4607,6 +4852,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       if (actor === A && (bikeState.riding || eBikeState.rider === A || carState.driver === A || carState.passenger === A || chopperState.rider === A || currentActivity)) return false;
       if (actor === V && (eBikeState.rider === V || carState.driver === V || carState.passenger === V || chopperState.rider === V || quadState.riding || currentActivity)) return false;
       trainState[actor === A ? "ahaan" : "vihaan"] = true;
+      trainAlightNext[actor === A ? "ahaan" : "vihaan"] = false;
       setTrainRider(actor, true);
       trainTourCaption.textContent = "Welcome aboard! Look left and right as we explore the park.";
       trainTourCaption.hidden = false;
@@ -4635,7 +4881,31 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       wake();
       return true;
     }
+    // Pressing E on the moving train means "get down at the NEXT stop";
+    // pressing it while the train waits at a stop hops straight off.
+    const trainAlightNext = { ahaan: false, vihaan: false };
+    function requestTrainExit(actor) {
+      const key = actor === A ? "ahaan" : "vihaan";
+      if (!trainState[key]) return false;
+      if (trainStopAllowsRiderExit()) {
+        trainAlightNext[key] = false;
+        return dismountTrain(actor);
+      }
+      trainAlightNext[key] = !trainAlightNext[key];
+      const next = trainStations[trainState.nextStation];
+      trainTourCaption.textContent = trainAlightNext[key] ? `You will get down at ${next.name}! \u{1F682}` : "Okay - enjoy the ride! \u{1F682}";
+      trainTourCaption.hidden = false;
+      wake();
+      return true;
+    }
     function updateParkTrain(dt) {
+      trainStations.forEach(station => {
+        if (!station.glowRing) return;
+        const active = trainState.dwell > 0 && trainStations[trainState.currentStation] === station;
+        const target = active ? (calm() ? 0.6 : 0.52 + 0.16 * Math.sin(performance.now() * 0.0022)) : 0;
+        const glowMat = station.glowRing.material;
+        glowMat.opacity = dt > 0 ? glowMat.opacity + (target - glowMat.opacity) * Math.min(1, dt * 4) : target;
+      });
       if (!breezeOn()) { trainSmokePuffs.forEach(puff => { puff.mesh.visible = false; }); return false; }
       const previousProgress = trainState.progress;
       if (trainState.dwell > 0) trainState.dwell = Math.max(0, trainState.dwell - dt);
@@ -4652,6 +4922,12 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
           trainState.currentStation = trainState.nextStation;
           trainState.nextStation = (trainState.nextStation + 1) % trainStations.length;
           trainState.dwell = 4.5;
+          ["ahaan", "vihaan"].forEach(riderKey => {
+            if (trainState[riderKey] && trainAlightNext[riderKey]) {
+              trainAlightNext[riderKey] = false;
+              dismountTrain(riderKey === "ahaan" ? A : V);
+            }
+          });
           if (soundOn) { trainState.dinoSounds++; playSound("dino"); }
         }
       }
@@ -5532,7 +5808,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     function activateVihaanItem() {
       const item = vihaanNearbyItem;
       if (!item) return;
-      if (item.id === "trainRide") dismountTrain(V);
+      if (item.id === "trainRide") requestTrainExit(V);
       if (item.id === "movieTheaterRide") leaveMovieTheater(V);
       if (item.id === "train") boardTrain(V);
       if (item.id === "chopper") mountChopper(V);
@@ -5636,7 +5912,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       if (closest !== vihaanNearbyItem) {
         vihaanNearbyItem = closest;
         if (closest && vihaanActionPrompt && vihaanActionPromptText) {
-          vihaanActionPromptText.textContent = closest.vihaanPromptText || (closest.id === "trainRide" ? (trainStopAllowsRiderExit() ? "Enter: leave the train." : "Wait for Ice Cream Stop to leave the train.") : closest.id === "train" ? "Press Enter to ride the train." : closest.id === "riverBoat" ? "Press Enter to ride the boat." : closest.id === "riverBoatRide" ? "Press Enter to hop off the boat." : closest.id === "quad" ? "Press Enter to ride the quad." : closest.id === "chopper" ? "Press Enter to ride the chopper." : closest.id === "chopperRide" ? (chopperState.altitude > 0.05 ? "Land to leave the chopper." : "Enter: leave the chopper.") : closest.id === "ebike" ? "Press Enter to ride the e-bike." : closest.id === "ebikeRide" ? "Enter: park the e-bike." : closest.id === "car" ? "Press Enter to ride in the car." : closest.id === "carRide" ? "Enter: leave the car." : closest.id === "fireTruck" ? "Press Enter to ride as operator." : closest.id === "icecream" ? "Enter: choose ice cream 🍦" : "Enter: Jump! 🤸");
+          vihaanActionPromptText.textContent = closest.vihaanPromptText || (closest.id === "trainRide" ? (trainStopAllowsRiderExit() ? "Enter: get down! \u{1F682}" : trainAlightNext.vihaan ? "Getting down at " + trainStations[trainState.nextStation].name + "! \u{1F682}" : "Enter: get down at the next stop! \u{1F682}") : closest.id === "train" ? "Press Enter to board the train! \u{1F682}" : closest.id === "riverBoat" ? "Press Enter to ride the boat." : closest.id === "riverBoatRide" ? "Press Enter to hop off the boat." : closest.id === "quad" ? "Press Enter to ride the quad." : closest.id === "chopper" ? "Press Enter to ride the chopper." : closest.id === "chopperRide" ? (chopperState.altitude > 0.05 ? "Land to leave the chopper." : "Enter: leave the chopper.") : closest.id === "ebike" ? "Press Enter to ride the e-bike." : closest.id === "ebikeRide" ? "Enter: park the e-bike." : closest.id === "car" ? "Press Enter to ride in the car." : closest.id === "carRide" ? "Enter: leave the car." : closest.id === "fireTruck" ? "Press Enter to ride as operator." : closest.id === "icecream" ? "Enter: choose ice cream 🍦" : "Enter: Jump! 🤸");
           vihaanActionPrompt.hidden = false;
           requestAnimationFrame(() => vihaanActionPrompt.classList.add("show"));
         } else if (vihaanActionPrompt) {
@@ -5659,7 +5935,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         return;
       }
       if (trainState.ahaan) {
-        currentNearbyItem = { id: "trainRide", promptText: trainStopAllowsRiderExit() ? "Press E to leave the train." : "Wait for Ice Cream Stop to leave the train.", onActivate: () => dismountTrain(A) };
+        currentNearbyItem = { id: "trainRide", promptText: trainStopAllowsRiderExit() ? "Press E to get down! \u{1F682}" : trainAlightNext.ahaan ? "Getting down at " + trainStations[trainState.nextStation].name + "! \u{1F682}" : "Press E to get down at the next stop! \u{1F682}", onActivate: () => requestTrainExit(A) };
         if (actionPrompt && actionPromptText) { actionPromptText.textContent = currentNearbyItem.promptText; actionPrompt.hidden = false; }
         return;
       }
@@ -5718,7 +5994,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       if (!trainState.ahaan && trainStopAllowsBoarding()) {
         const station = trainStations[trainState.currentStation];
         const d = Math.hypot(px - station.x, pz - station.z);
-        if (d <= 4.8 && d < minD) { minD = d; closest = { id: "train", promptText: "Press E to ride the train.", onActivate: () => boardTrain(A) }; }
+        if (d <= 4.8 && d < minD) { minD = d; closest = { id: "train", promptText: "Press E to board the train! \u{1F682}", onActivate: () => boardTrain(A) }; }
       }
 
       if (closest !== currentNearbyItem) {
@@ -6365,7 +6641,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       return { x: destination.x, z: destination.z, path, pathIndex: path.length > 1 ? 1 : 0 };
     }
     function setRiddenVehicleTarget(x, z) {
-      let target = { x, z };
+      let target = { x: clampGrass(x), z: clampGrass(z) };
       if (lazyRiverBoatState.ahaan || lazyRiverBoatState.vihaan) {
         const radius = Math.hypot(x, z);
         if (radius < 7.4 || radius > 10.2) return null;
@@ -6396,12 +6672,84 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       ].filter(Boolean).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
       if (!riddenVehicles.length) return false;
       const vehicle = riddenVehicles[0];
-      target = findVehicleRoute(vehicle, x, z, vehicle);
+      target = findVehicleRoute(vehicle, target.x, target.z, vehicle);
       if (!target) return null;
       vehicle.target = target;
       vehicle.targetStep = null;
       targetPos = null;
       return target;
+    }
+
+    // ---- Click-to-go: tapping a vehicle sends a boy walking over to it ----
+    let pendingRideA = null;
+    let pendingRideV = null;
+    function boyBusy(a) {
+      return a === A
+        ? !!(bikeState.riding || eBikeState.rider === A || carState.driver === A || carState.passenger === A || fireTruckState.driver === A || fireTruckState.passenger === A || chopperState.rider === A || trainState.ahaan || movieTheaterState.ahaan || waterRideState.ahaan || lazyRiverBoatState.ahaan || currentActivity)
+        : !!(eBikeState.rider === V || carState.driver === V || carState.passenger === V || fireTruckState.driver === V || fireTruckState.passenger === V || chopperState.rider === V || quadState.riding || trainState.vihaan || movieTheaterState.vihaan || waterRideState.vihaan || lazyRiverBoatState.vihaan || currentActivity);
+    }
+    function nearerBoy(state) {
+      if (!togetherEnabled) return A;
+      const dA = Math.hypot(A.rig.position.x - state.x, A.rig.position.z - state.z);
+      const dV = Math.hypot(V.rig.position.x - state.x, V.rig.position.z - state.z);
+      return dV < dA ? V : A;
+    }
+    const VEHICLE_GO = {
+      "Ahaan's bike": { stop: 1.7, radius: 3.9, pos: () => bikeState, actor: () => A, taken: a => bikeState.riding, free: () => !bikeState.riding, mount: () => mountBike() },
+      "E-bike": { stop: 1.7, radius: 3.9, pos: () => eBikeState, actor: () => nearerBoy(eBikeState), taken: a => eBikeState.rider === a, free: () => !eBikeState.rider, mount: a => mountEbike(a) },
+      "Vihaan's quad": { stop: 1.9, radius: 3.6, pos: () => quadState, actor: () => (togetherEnabled ? V : null), taken: () => quadState.riding, free: () => !quadState.riding, mount: () => toggleQuadRide() },
+      "Two-seat car": { stop: 2.7, radius: 4.4, pos: () => carState, actor: () => nearerBoy(carState), taken: a => carState.driver === a || carState.passenger === a, free: () => !(carState.driver && carState.passenger), mount: a => mountCar(a) },
+      "Fire truck": { stop: 3.1, radius: 4.8, pos: () => fireTruckState, actor: () => A, taken: a => fireTruckState.driver === a || fireTruckState.passenger === a, free: () => !fireTruckState.driver, mount: a => mountFireTruck(a) },
+      "Chopper": { stop: 2.9, radius: 4.4, pos: () => chopperState, actor: () => nearerBoy(chopperState), taken: a => chopperState.rider === a, free: () => !chopperState.rider, mount: a => mountChopper(a) }
+    };
+    function tryVehicleGo(spec) {
+      const actor = spec.actor();
+      if (!actor) return false;
+      if (spec.taken(actor) || boyBusy(actor) || !spec.free()) return false;
+      const v = spec.pos();
+      const dx = actor.rig.position.x - v.x;
+      const dz = actor.rig.position.z - v.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= spec.radius) return false; // already beside it: the normal tap-to-ride takes over
+      const ux = dist > 0.01 ? dx / dist : 1;
+      const uz = dist > 0.01 ? dz / dist : 0;
+      const stopX = clampGrass(v.x + ux * spec.stop);
+      const stopZ = clampGrass(v.z + uz * spec.stop);
+      if (actor === A) { targetPos = new T.Vector3(stopX, rigBaseY, stopZ); pendingRideA = { spec }; }
+      else { vihaanTargetPos = { x: stopX, z: stopZ }; pendingRideV = { spec }; }
+      marker.position.set(stopX, 0.52, stopZ);
+      markerMat.opacity = 0.95;
+      wake();
+      return true;
+    }
+    function arriveVehicleGo(actor) {
+      const pending = actor === A ? pendingRideA : pendingRideV;
+      if (actor === A) pendingRideA = null; else pendingRideV = null;
+      if (!pending) return;
+      const spec = pending.spec;
+      if (spec.taken(actor) || boyBusy(actor) || !spec.free()) return;
+      const v = spec.pos();
+      if (Math.hypot(actor.rig.position.x - v.x, actor.rig.position.z - v.z) <= spec.radius + 0.7) spec.mount(actor);
+    }
+    function tryTrainGo() {
+      let actor = A;
+      if (boyBusy(A)) {
+        if (togetherEnabled && !boyBusy(V)) actor = V;
+        else return false;
+      }
+      let best = null, bestDist = Infinity;
+      trainStations.forEach(station => {
+        const d = Math.hypot(actor.rig.position.x - station.x, actor.rig.position.z - station.z);
+        if (d < bestDist) { bestDist = d; best = station; }
+      });
+      if (!best) return false;
+      if (bestDist <= 4.8) { showToast("Wait here - press E when the train stops! \u{1F682}"); return true; }
+      if (actor === A) { targetPos = new T.Vector3(clampGrass(best.x), rigBaseY, clampGrass(best.z)); pendingRideA = null; }
+      else { vihaanTargetPos = { x: clampGrass(best.x), z: clampGrass(best.z) }; pendingRideV = null; }
+      marker.position.set(best.x, 0.52, best.z);
+      markerMat.opacity = 0.95;
+      wake();
+      return true;
     }
 
     hero.addEventListener("pointerdown", e => {
@@ -6440,6 +6788,8 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         dragStart.y = e.clientY;
         panOffset.x -= dx;
         panOffset.y += dy;
+        panOffset.x = Math.max(-26, Math.min(26, panOffset.x));
+        panOffset.y = Math.max(-20, Math.min(20, panOffset.y));
         updateCameraPosition();
         wake();
       }
@@ -6468,6 +6818,9 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
             isDragging = false;
             return;
           }
+          if (data.trainStop && tryTrainGo()) { isDragging = false; return; }
+          const goSpec = VEHICLE_GO[data.name];
+          if (goSpec && tryVehicleGo(goSpec)) { isDragging = false; return; }
           const riddenVehicleName = bikeState.riding ? "Ahaan's bike" : eBikeState.rider ? "E-bike" : carState.driver ? "Two-seat car" : fireTruckState.driver ? "Fire truck" : quadState.riding ? "Vihaan's quad" : chopperState.rider ? "Chopper" : (lazyRiverBoatState.ahaan || lazyRiverBoatState.vihaan) ? "Lazy River Boat" : null;
           if (riddenVehicleName && data && data.name !== riddenVehicleName) {
             const groundHit = raycaster.intersectObjects(walkableSurfaces)[0];
@@ -6488,6 +6841,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
             }
             data.onInteract();
             if (typeof data.x === "number" && typeof data.z === "number") {
+              pendingRideA = null;
               targetPos = new T.Vector3(data.x, rigBaseY, data.z);
               marker.position.set(data.x, 0.52, data.z);
               markerMat.opacity = 0.95;
@@ -6505,7 +6859,8 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
           const vehicleTarget = setRiddenVehicleTarget(hitLocal.x, hitLocal.z);
           if (vehicleTarget === false) {
             if (currentActivity) stopPlayActivity();
-            targetPos = new T.Vector3(hitLocal.x, rigBaseY, hitLocal.z);
+            pendingRideA = null;
+          targetPos = new T.Vector3(clampGrass(hitLocal.x), rigBaseY, clampGrass(hitLocal.z));
           } else if (!vehicleTarget) {
             return;
           } else {
@@ -6673,8 +7028,8 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         }
       }
       if (calm()) {
-        if (isDown && trainState.ahaan && ((e.code || "") === "KeyE" || (e.key || "").toLowerCase() === "e")) { e.preventDefault(); dismountTrain(A); }
-        if (isDown && trainState.vihaan && (e.code === "Enter" || e.key === "Enter")) { e.preventDefault(); dismountTrain(V); }
+        if (isDown && trainState.ahaan && ((e.code || "") === "KeyE" || (e.key || "").toLowerCase() === "e")) { e.preventDefault(); requestTrainExit(A); }
+        if (isDown && trainState.vihaan && (e.code === "Enter" || e.key === "Enter")) { e.preventDefault(); requestTrainExit(V); }
         if (isDown && bikeState.riding && ((e.code || "") === "KeyE" || (e.key || "").toLowerCase() === "e")) {
           e.preventDefault();
           dismountBike();
@@ -6721,7 +7076,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       if (togetherEnabled && (code === "Enter" || key === "Enter")) {
         if (isDown) {
           e.preventDefault();
-          if (trainState.vihaan) dismountTrain(V);
+          if (trainState.vihaan) requestTrainExit(V);
           else if (vihaanNearbyItem && vihaanNearbyItem.id === "train") boardTrain(V);
           else if (chopperState.rider === V) dismountChopper();
           else if (vihaanNearbyItem && vihaanNearbyItem.id === "chopper") mountChopper(V);
@@ -6738,8 +7093,20 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         return;
       }
 
+      if (isDown && (code === "KeyH" || key.toLowerCase() === "h")) {
+        if (!bikeState.riding && !trainState.ahaan && eBikeState.rider !== A && carState.driver !== A && carState.passenger !== A && fireTruckState.driver !== A && fireTruckState.passenger !== A && chopperState.rider !== A && !currentActivity && !waterRideState.ahaan && !lazyRiverBoatState.ahaan && !movieTheaterState.ahaan) {
+          targetPos = new T.Vector3(0, rigBaseY, 0);
+          pendingRideA = null;
+          marker.position.set(0, 0.52, 0);
+          markerMat.opacity = 0.95;
+          showToast("\u{1F3E0} Back to the middle of the park!");
+          wake();
+        }
+        return;
+      }
+
       if (isDown && (code === "KeyE" || key.toLowerCase() === "e")) {
-        if (trainState.ahaan) { e.preventDefault(); dismountTrain(A); return; }
+        if (trainState.ahaan) { e.preventDefault(); requestTrainExit(A); return; }
         if (chopperState.rider === A) { e.preventDefault(); dismountChopper(); return; }
         if (currentNearbyItem && currentNearbyItem.id === "chopper") { e.preventDefault(); mountChopper(A); return; }
         if (carState.driver === A || carState.passenger === A) {
@@ -7051,7 +7418,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
     // Main Animation Loop
     // ==========================================
     let raf = 0, last = performance.now();
-    function render() { renderer.render(scene, camera); }
+    function render() { if (parkComposer) parkComposer.render(); else renderer.render(scene, camera); }
     function motionPaused() { return calm() || document.hidden || hero.classList.contains("scn-paused"); }
     function breezeOn() { return !hero.classList.contains("breeze-off"); }
     function wake() { if (!raf && !motionPaused()) { last = performance.now(); raf = requestAnimationFrame(frame); } }
@@ -7093,6 +7460,13 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       const parkSkyActive = updateParkSky(elapsed);
       const parkWeatherActive = updateParkWeather(elapsed);
       const trainActive = updateParkTrain(elapsed);
+      [bikeState, eBikeState, quadState, carState, fireTruckState, chopperState].forEach(vehicleState => { vehicleState.x = clampGrass(vehicleState.x); vehicleState.z = clampGrass(vehicleState.z); });
+      realismFrame++;
+      if (waterCubeCam && realismFrame % 90 === 0) waterCubeCam.update(renderer, scene);
+      if (causticsTextures.length) {
+        const ctNow = performance.now() * 0.001;
+        causticsTextures.forEach((tex, texIndex) => { tex.offset.set((ctNow * (texIndex % 2 ? -0.006 : 0.009)) % 1, (ctNow * 0.005) % 1); });
+      }
       const movieTheaterActive = updateMovieTheater(elapsed);
 
       // Ride the bike or walk through the park.
@@ -7162,6 +7536,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
           moveX /= len; moveZ /= len;
           ahaanAngle = Math.atan2(moveX, moveZ);
           isWalking = moveActor(A, moveX * walkSpeed * walkDt, moveZ * walkSpeed * walkDt);
+          pendingRideA = null;
         } else if (targetPos) {
           const dx = targetPos.x - A.rig.position.x;
           const dz = targetPos.z - A.rig.position.z;
@@ -7174,6 +7549,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
             isWalking = false;
             targetPos = null;
             markerMat.opacity = 0;
+            arriveVehicleGo(A);
           }
         } else {
           isWalking = false;
@@ -7423,6 +7799,20 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
           while (diff > Math.PI) diff -= Math.PI * 2;
           V.rig.rotation.y += diff * Math.min(1, dt * 14);
         }
+        if (!vihaanWalking && vihaanTargetPos && !trainState.vihaan && !movieTheaterState.vihaan && !waterRideState.vihaan && eBikeState.rider !== V && !vihaanInCar && !vihaanInFireTruck && !vihaanInChopper && !quadState.riding) {
+          const dxT = vihaanTargetPos.x - V.rig.position.x;
+          const dzT = vihaanTargetPos.z - V.rig.position.z;
+          const distT = Math.hypot(dxT, dzT);
+          if (distT <= 0.45) { vihaanTargetPos = null; arriveVehicleGo(V); }
+          else {
+            vihaanAngle = Math.atan2(dxT, dzT);
+            vihaanWalking = moveActor(V, dxT / distT * walkSpeed * walkDt, dzT / distT * walkSpeed * walkDt);
+            let diffT = vihaanAngle - V.rig.rotation.y;
+            while (diffT < -Math.PI) diffT += Math.PI * 2;
+            while (diffT > Math.PI) diffT -= Math.PI * 2;
+            V.rig.rotation.y += diffT * Math.min(1, dt * 14);
+          }
+        } else if (vihaanWalking) { vihaanTargetPos = null; pendingRideV = null; }
         if (V.updateWalk && eBikeState.rider !== V && !vihaanInCar && !vihaanInFireTruck && !vihaanInChopper && !trainState.vihaan && !movieTheaterState.vihaan && !waterRideState.vihaan) V.updateWalk(vihaanWalking, shiftHeld ? 11 : 8.5, walkDt);
       }
       if (vihaanWaveTimer > 0) {
@@ -7567,7 +7957,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       }
       const cameraMoving = currentCamPos.distanceTo(desiredPos) > 0.05 || currentCamTarget.distanceTo(desiredTarget) > 0.05;
 
-      if (parkSkyActive || parkWeatherActive || cameraMoving || trainActive || movieTheaterActive || isWalking || vihaanWalking || vihaanWaveTimer > 0 || vihaanBounceTime > 0 || vihaanEatingTimer > 0 || targetPos || Object.values(keys).some(v => v) || Object.values(vihaanKeys).some(v => v) || Object.values(bikeKeys).some(v => v) || Object.values(eBikeKeys).some(v => v) || Object.values(carKeys).some(v => v) || Object.values(fireTruckKeys).some(v => v) || Object.values(chopperKeys).some(v => v) || chopperState.rider || chopperState.rotorSpeed > 0.02 || (bikeState.riding && bikeState.speed > 0.02) || (eBikeState.rider && eBikeState.speed > 0.02) || (carState.driver && carState.speed > 0.02) || (fireTruckState.driver && fireTruckState.speed > 0.02) || fireTruckState.spraying || (lazyRiverBoatState.ahaan || lazyRiverBoatState.vihaan || lazyRiverBoatState.targetAngle !== null) || eatingTimer > 0 || markerMat.opacity > 0 || isDragging || anyAnimActive || wavingActive || waveTimer > 0 || currentActivity || anyParticlesActive) {
+      if (parkSkyActive || parkWeatherActive || cameraMoving || trainActive || movieTheaterActive || isWalking || vihaanWalking || vihaanWaveTimer > 0 || vihaanBounceTime > 0 || vihaanEatingTimer > 0 || targetPos || vihaanTargetPos || Object.values(keys).some(v => v) || Object.values(vihaanKeys).some(v => v) || Object.values(bikeKeys).some(v => v) || Object.values(eBikeKeys).some(v => v) || Object.values(carKeys).some(v => v) || Object.values(fireTruckKeys).some(v => v) || Object.values(chopperKeys).some(v => v) || chopperState.rider || chopperState.rotorSpeed > 0.02 || (bikeState.riding && bikeState.speed > 0.02) || (eBikeState.rider && eBikeState.speed > 0.02) || (carState.driver && carState.speed > 0.02) || (fireTruckState.driver && fireTruckState.speed > 0.02) || fireTruckState.spraying || (lazyRiverBoatState.ahaan || lazyRiverBoatState.vihaan || lazyRiverBoatState.targetAngle !== null) || eatingTimer > 0 || markerMat.opacity > 0 || isDragging || anyAnimActive || wavingActive || waveTimer > 0 || currentActivity || anyParticlesActive) {
         raf = requestAnimationFrame(frame);
       }
     }
@@ -7577,6 +7967,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       const w = hero.clientWidth, h = hero.clientHeight;
       if (!w || !h) return;
       renderer.setSize(w, h, false);
+      if (parkComposer) parkComposer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       clampPlayerSeparation();
@@ -7619,6 +8010,149 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       chomp() { wake(); }
     };
 
+    // ================= REALISM PASS =================
+    // Image-based light from a tiny sky scene (PMREM): gives every PBR
+    // material a soft Fresnel sheen and makes wet ground/water glisten.
+    try {
+      const pmrem = new T.PMREMGenerator(renderer);
+      const envScene = new T.Scene();
+      envScene.add(new T.Mesh(new T.SphereGeometry(50, 16, 12), new T.MeshBasicMaterial({ side: T.BackSide, color: 0x9fc3de })));
+      const envSunBall = new T.Mesh(new T.SphereGeometry(6, 12, 8), new T.MeshBasicMaterial({ color: 0xfff3d4 }));
+      envSunBall.position.set(18, 26, 10);
+      envScene.add(envSunBall);
+      const envGroundDisc = new T.Mesh(new T.CircleGeometry(40, 24), new T.MeshBasicMaterial({ color: 0x77a05e }));
+      envGroundDisc.rotation.x = -Math.PI / 2;
+      envGroundDisc.position.y = -4;
+      envScene.add(envGroundDisc);
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+    } catch (e) {}
+    mapGroup.traverse(node => {
+      if (node.isMesh && node.material && node.material.isMeshStandardMaterial) node.material.envMapIntensity = 0.32;
+    });
+    // Fake subsurface scattering: green canopy materials get a warm
+    // back-lit tint so leaves feel sunlit instead of flat.
+    mapGroup.traverse(node => {
+      if (!node.isMesh || !node.material || !node.material.isMeshStandardMaterial || !node.material.color) return;
+      const c = node.material.color;
+      if (c.g > c.r + 0.04 && c.g > c.b + 0.02 && node.material.emissive && node.material.emissive.getHex() === 0) {
+        node.material.emissive = new T.Color(0x1c3010);
+        node.material.emissiveIntensity = 0.35;
+      }
+    });
+    // The same procedural detail on the gravel plaza + station platforms.
+    [stationPlatformMat].forEach(mat => {
+      if (mat && parkNoiseTex) {
+        mat.bumpMap = parkNoiseTex;
+        mat.bumpScale = 0.04;
+        mat.normalMap = parkNormalTex;
+        mat.normalScale = new T.Vector2(0.3, 0.3);
+        mat.needsUpdate = true;
+      }
+    });
+    // Live local reflections for the water park + lazy river (cube camera).
+    if (!parkSoftwareGL) try {
+      const waterCubeRT = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      waterCubeCam = new T.CubeCamera(0.5, 300, waterCubeRT);
+      waterCubeCam.position.set(38, 2.4, -38);
+      mapGroup.add(waterCubeCam);
+      parkWaterMats.forEach(mat => {
+        mat.envMap = waterCubeRT.texture;
+        mat.envMapIntensity = 1.15;
+        mat.roughness = Math.min(mat.roughness, 0.16);
+        mat.needsUpdate = true;
+      });
+    } catch (e) { waterCubeCam = null; }
+    // Gentle animated caustics on the three round pools.
+    try {
+      const causticCanvas = document.createElement("canvas");
+      causticCanvas.width = causticCanvas.height = 256;
+      const cctx = causticCanvas.getContext("2d");
+      cctx.fillStyle = "#000000";
+      cctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 110; i++) {
+        const cx = Math.random() * 256, cy = Math.random() * 256, cr = 8 + Math.random() * 26;
+        cctx.strokeStyle = `rgba(255,255,255,${0.05 + Math.random() * 0.09})`;
+        cctx.lineWidth = 1.5 + Math.random() * 1.6;
+        cctx.beginPath();
+        cctx.arc(cx, cy, cr, Math.random() * 3, Math.random() * 2 + 1.2);
+        cctx.stroke();
+      }
+      [{ x: 34, z: -42, r: 3.6, y: 0.45 }, { x: 42.7, z: -31.9, r: 2.6, y: 0.41 }, { x: 31.5, z: -35, r: 1.85, y: 0.43 }].forEach(spot => {
+        const tex = new T.CanvasTexture(causticCanvas);
+        tex.wrapS = tex.wrapT = T.RepeatWrapping;
+        tex.repeat.set(1.6, 1.6);
+        causticsTextures.push(tex);
+        const plane = new T.Mesh(new T.CircleGeometry(spot.r, 28), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false }));
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.set(spot.x, spot.y, spot.z);
+        mapGroup.add(plane);
+      });
+    } catch (e) {}
+    // Emissive bloom, hand-rolled on core THREE (r149 ships no UMD
+    // addons): bright-pass, two blur rounds, additive composite. Steady
+    // parameters only - nothing flashes. Any failure falls back to the
+    // plain renderer.
+    function initParkComposer() {
+      try {
+        const drawSize = renderer.getDrawingBufferSize(new T.Vector2());
+        const sceneRT = new T.WebGLRenderTarget(Math.max(2, drawSize.x), Math.max(2, drawSize.y), { samples: 4 });
+        const blurA = new T.WebGLRenderTarget(Math.max(2, drawSize.x >> 1), Math.max(2, drawSize.y >> 1));
+        const blurB = new T.WebGLRenderTarget(Math.max(2, drawSize.x >> 1), Math.max(2, drawSize.y >> 1));
+        const quadScene = new T.Scene();
+        const quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        const quadMat = new T.ShaderMaterial({
+          uniforms: { tA: { value: null }, tB: { value: null }, uMode: { value: 0 }, uDir: { value: new T.Vector2(0, 0) }, uThreshold: { value: 0.82 }, uStrength: { value: 0.5 } },
+          vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+          fragmentShader: [
+            "uniform sampler2D tA; uniform sampler2D tB; uniform int uMode; uniform vec2 uDir; uniform float uThreshold; uniform float uStrength; varying vec2 vUv;",
+            "void main() {",
+            "  vec3 c = texture2D(tA, vUv).rgb;",
+            "  if (uMode == 0) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); float s = smoothstep(uThreshold, uThreshold + 0.25, l); gl_FragColor = vec4(c * s, 1.0); return; }",
+            "  if (uMode == 1) { vec3 s = c * 0.227027; vec2 o1 = uDir * 1.3846153; vec2 o2 = uDir * 3.2307692; s += texture2D(tA, vUv + o1).rgb * 0.3162162; s += texture2D(tA, vUv - o1).rgb * 0.3162162; s += texture2D(tA, vUv + o2).rgb * 0.0702703; s += texture2D(tA, vUv - o2).rgb * 0.0702703; gl_FragColor = vec4(s, 1.0); return; }",
+            "  vec3 bloom = texture2D(tB, vUv).rgb;",
+            "  vec3 outc = c + bloom * uStrength;",
+            "  outc = pow(outc, vec3(1.0 / 2.2));",
+            "  gl_FragColor = vec4(outc, 1.0);",
+            "}"
+          ].join("\n"),
+          depthTest: false,
+          depthWrite: false
+        });
+        quadScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), quadMat));
+        const runPass = (target, mode, texA, texB, dir) => {
+          quadMat.uniforms.tA.value = texA;
+          quadMat.uniforms.tB.value = texB || null;
+          quadMat.uniforms.uMode.value = mode;
+          if (dir) quadMat.uniforms.uDir.value.copy(dir);
+          renderer.setRenderTarget(target);
+          renderer.render(quadScene, quadCam);
+        };
+        return {
+          render() {
+            renderer.setRenderTarget(sceneRT);
+            renderer.render(scene, camera);
+            runPass(blurB, 0, sceneRT.texture, null, null);
+            const bw = Math.max(2, renderer.getDrawingBufferSize(new T.Vector2()).x >> 1);
+            const bh = Math.max(2, renderer.getDrawingBufferSize(new T.Vector2()).y >> 1);
+            runPass(blurA, 1, blurB.texture, null, new T.Vector2(1 / bw, 0));
+            runPass(blurB, 1, blurA.texture, null, new T.Vector2(0, 1 / bh));
+            runPass(blurA, 1, blurB.texture, null, new T.Vector2(2.2 / bw, 0));
+            runPass(blurB, 1, blurA.texture, null, new T.Vector2(0, 2.2 / bh));
+            runPass(null, 2, sceneRT.texture, blurB.texture, null);
+            renderer.setRenderTarget(null);
+          },
+          setSize() {
+            const size = renderer.getDrawingBufferSize(new T.Vector2());
+            sceneRT.setSize(size.x, size.y);
+            blurA.setSize(Math.max(2, size.x >> 1), Math.max(2, size.y >> 1));
+            blurB.setSize(Math.max(2, size.x >> 1), Math.max(2, size.y >> 1));
+          }
+        };
+      } catch (e) { return null; }
+    }
+    parkComposer = parkSoftwareGL ? null : initParkComposer();
+
     window.Park3D = {
       interactiveMeshes,
       projectPoint(point) {
@@ -7634,6 +8168,14 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
         stormy: weatherMode === "stormy",
         visibleRainCount: rainDrops.filter(drop => drop.visible).length,
         lightningGlow,
+        rainMix,
+        wetMix,
+        stormMix,
+        soundOn,
+        audioState: window.AhaanAudio && window.AhaanAudio.audioDebug ? window.AhaanAudio.audioDebug() : null,
+        bloom: !!parkComposer,
+        lowFx: parkSoftwareGL,
+        envMap: !!scene.environment,
         exposure: renderer.toneMappingExposure,
         phase: phaseNow,
         nightMix,
@@ -7691,7 +8233,7 @@ const waterParkInteractables = buildWaterPark(mapGroup, T);
       getLazyRiverBoatState: () => ({ x: lazyRiverBoatRoot.position.x, y: lazyRiverBoatRoot.position.y, z: lazyRiverBoatRoot.position.z, angle: lazyRiverBoatState.angle, targetAngle: lazyRiverBoatState.targetAngle, speed: lazyRiverBoatState.speed, riders: { ahaan: lazyRiverBoatState.ahaan, vihaan: lazyRiverBoatState.vihaan }, seats: 2, radius: Math.hypot(lazyRiverBoatRoot.position.x, lazyRiverBoatRoot.position.z), bridgePasses: { ...lazyRiverBoatState.bridgePasses }, headY: Math.max(lazyRiverBoatState.ahaan ? A.head.getWorldPosition(new T.Vector3()).y + 0.2 : 0, lazyRiverBoatState.vihaan ? V.head.getWorldPosition(new T.Vector3()).y + 0.2 : 0), bridgeUndersideY: bridgeDeckHeight(0.5, 0) - 0.055 }),
       setLazyRiverBoatTarget: (x, z) => setRiddenVehicleTarget(x, z),
       getFireTruckState: () => ({ driving: !!fireTruckState.driver, passenger: !!fireTruckState.passenger, spraying: fireTruckState.spraying, x: fireTruckState.x, z: fireTruckState.z, speed: fireTruckState.speed, aim: { x: fireTruckState.aimX, z: fireTruckState.aimZ }, target: fireTruckState.target && { ...fireTruckState.target } }),
-      getTrainState: () => ({ progress: trainState.progress, speed: trainState.speed, dwell: trainState.dwell, riders: { ahaan: trainState.ahaan, vihaan: trainState.vihaan }, dinoSounds: trainState.dinoSounds, trainChuffs: trainState.trainChuffs, tourMessage: trainTourCaption.textContent, smokePuffs: trainSmokePuffs.filter(puff => puff.mesh.visible).length, engineColor: trainBodyMats[0].color.getHex(), enginePosition: { x: trainCars[0].position.x, z: trainCars[0].position.z }, engineHeading: trainCars[0].rotation.y, currentStation: trainStations[trainState.currentStation]?.name || null, nextStation: trainStations[trainState.nextStation]?.name || null, stationCount: trainStations.length, stations: trainStations.map(station => station.name), routeLength: trainRouteLength, tieCount: sleepers.count, railCount: 2, carriageCount: trainCars.length }),
+      getTrainState: () => ({ progress: trainState.progress, speed: trainState.speed, dwell: trainState.dwell, riders: { ahaan: trainState.ahaan, vihaan: trainState.vihaan }, dinoSounds: trainState.dinoSounds, trainChuffs: trainState.trainChuffs, tourMessage: trainTourCaption.textContent, alightNext: { ahaan: trainAlightNext.ahaan, vihaan: trainAlightNext.vihaan }, glowStation: trainState.dwell > 0 && trainStations[trainState.currentStation] ? trainStations[trainState.currentStation].name : null, smokePuffs: trainSmokePuffs.filter(puff => puff.mesh.visible).length, engineColor: trainBodyMats[0].color.getHex(), enginePosition: { x: trainCars[0].position.x, z: trainCars[0].position.z }, engineHeading: trainCars[0].rotation.y, currentStation: trainStations[trainState.currentStation]?.name || null, nextStation: trainStations[trainState.nextStation]?.name || null, stationCount: trainStations.length, stations: trainStations.map(station => station.name), routeLength: trainRouteLength, tieCount: sleepers.count, railCount: 2, carriageCount: trainCars.length }),
       getMovieTheaterState: () => ({ riders: { ahaan: !!movieTheaterState.ahaan, vihaan: !!movieTheaterState.vihaan }, seatHeight: theaterSeatHeight, rigOriginHeight: { ahaan: movieTheaterRigHeight(A), vihaan: movieTheaterRigHeight(V) }, scene: movieTheaterState.scene, sceneTitle: theaterScenes[movieTheaterState.scene], soundRequests: movieTheaterState.soundRequests, soundOn, controlsVisible: !movieTheaterControls.hidden, screenVisible: theaterScreen.visible, seats: 2, position: { x: -40, z: -38 }, riderPositions: { ahaan: { x: A.rig.position.x, y: A.rig.position.y, z: A.rig.position.z }, vihaan: { x: V.rig.position.x, y: V.rig.position.y, z: V.rig.position.z } } }),
       getPyramidState: () => ({ position: { x: pyramid.position.x, z: pyramid.position.z }, baseSize: pyramidState.baseSize, height: pyramidState.height, color: pyramidStone.color.getHex(), visible: pyramidBody.visible, signVisible: pyramidSign.visible, pathVisible: pyramidPath.visible }),
       getWaterParkState: () => ({ rides: waterParkInteractables.map(item => ({ id: item.id, name: item.name, x: item.x, z: item.z })), riders: { ahaan: waterRideState.ahaan?.ride.id || null, vihaan: waterRideState.vihaan?.ride.id || null }, obstructingCloudsVisible: clouds.filter(cloud => cloud.userData.blocksWaterPark).map(cloud => cloud.visible), groupVisible: waterParkInteractables.length === 4 }),
