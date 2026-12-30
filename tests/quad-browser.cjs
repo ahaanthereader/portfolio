@@ -64,7 +64,15 @@ const timeout = setTimeout(() => { console.error(`FAIL timeout at ${point}`); pr
     assert.ok(Math.hypot(arrived.x - goal.x, arrived.z - goal.z) < 1.2, 'quad reaches its clicked point');
     assert.ok(arrived.speed < 0.2, 'quad stops at its clicked point');
     point = 'cancel-target';
-    await page.mouse.click(Math.max(1, Math.min(1278, rect.x + rect.width * 0.4)), Math.max(1, Math.min(798, rect.y + rect.height * 0.62)));
+    // Re-frame on the quad's new position first: after the drive the old
+    // custom camera no longer shows the quad, and the fixed pixel from
+    // the first framing can land off the drivable ground. The intent is
+    // unchanged - click fresh ground to set a target, then cancel it.
+    await page.evaluate(() => {
+      const quad = Park3D.getQuadState();
+      Park3D.setCustomCamera({ x: quad.x + 8, y: 10, z: quad.z + 12 }, { x: quad.x, y: 1, z: quad.z });
+    });
+    await page.mouse.click(Math.max(1, Math.min(1278, rect.x + rect.width * 0.6)), Math.max(1, Math.min(798, rect.y + rect.height * 0.62)));
     await page.waitForFunction(() => Park3D.getQuadState().target);
     await page.keyboard.down('ArrowUp');
     await page.waitForFunction(() => !Park3D.getQuadState().target);

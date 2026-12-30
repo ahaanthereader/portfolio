@@ -1,6 +1,6 @@
 /* ---- Shared soft-audio helper: one context, a volume ceiling, a limiter, and a mute switch ---- */
 window.AhaanAudio = (function () {
-  let ctx = null, master = null, volume = 0.5, muted = false, rotor = null;
+  let ctx = null, master = null, volume = 0.5, muted = false, rotor = null, analyser = null, weather = null;
   const CEILING = 0.3;                                   // loudest the master can ever be
   const level = () => (muted ? 0 : volume * CEILING);
   function ensure() {
@@ -11,7 +11,8 @@ window.AhaanAudio = (function () {
     master = ctx.createGain(); master.gain.value = level();
     const lim = ctx.createDynamicsCompressor();          // safety net against stacked notes
     lim.threshold.value = -24; lim.knee.value = 12; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.25;
-    master.connect(lim); lim.connect(ctx.destination);
+    analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+    master.connect(analyser); analyser.connect(lim); lim.connect(ctx.destination);
     return true;
   }
   function apply() { if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.03); }
@@ -73,6 +74,54 @@ window.AhaanAudio = (function () {
       });
       rotor = { gain: gain, oscillators: oscillators };
     },
-    stopRotor: stopRotor
+    stopRotor: stopRotor,
+    // Create/resume the context from a user gesture (browser autoplay rule).
+    unlock() { const ok = ensure(); return ok && ctx ? ctx.state : "none"; },
+    // Weather soundscape: one looping noise buffer through two gentle
+    // filtered branches - rain patter (band) and wind (low rumble with a
+    // slow swell). Levels are set by the park; everything stays soft.
+    startWeather() {
+      if (weather || muted || volume === 0 || !ensure()) return;
+      const len = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer; source.loop = true;
+      const rainFilter = ctx.createBiquadFilter(); rainFilter.type = "bandpass"; rainFilter.frequency.value = 1500; rainFilter.Q.value = 0.45;
+      const rainGain = ctx.createGain(); rainGain.gain.value = 0;
+      source.connect(rainFilter); rainFilter.connect(rainGain); rainGain.connect(master);
+      const windFilter = ctx.createBiquadFilter(); windFilter.type = "lowpass"; windFilter.frequency.value = 300; windFilter.Q.value = 0.8;
+      const windGain = ctx.createGain(); windGain.gain.value = 0;
+      source.connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
+      const lfo = ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.value = 0.07;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value = 90;
+      lfo.connect(lfoGain); lfoGain.connect(windFilter.frequency); lfo.start();
+      source.start();
+      weather = { source, rainGain, windGain, lfo };
+    },
+    setWeatherLevels(rain, wind) {
+      if (!weather || !ctx) return;
+      const t = ctx.currentTime;
+      weather.rainGain.gain.setTargetAtTime(Math.max(0, Math.min(1, rain)) * 0.5, t, 0.45);
+      weather.windGain.gain.setTargetAtTime(Math.max(0, Math.min(1, wind)) * 0.34, t, 0.6);
+    },
+    stopWeather() {
+      if (!weather || !ctx) return;
+      const w = weather; weather = null;
+      const t = ctx.currentTime;
+      w.rainGain.gain.setTargetAtTime(0.0001, t, 0.1);
+      w.windGain.gain.setTargetAtTime(0.0001, t, 0.1);
+      setTimeout(() => { try { w.source.stop(); } catch (e) {} try { w.lfo.stop(); } catch (e) {} }, 700);
+    },
+    // Verification without ears: context state + live RMS on the master bus.
+    audioDebug() {
+      if (!ctx || !analyser) return { state: "none", rms: 0, weather: false };
+      const arr = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(arr);
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) sum += arr[i] * arr[i];
+      return { state: ctx.state, rms: Math.sqrt(sum / arr.length), weather: !!weather };
+    }
   };
 })();

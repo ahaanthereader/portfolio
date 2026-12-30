@@ -2109,3 +2109,15 @@
     outline-offset: 2px;
   }
 
+
+  /* Kid weather buttons in the nav bar (Ahaan's World) */
+  .weather-nav { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .weather-btn { font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 15px; line-height: 1; min-height: 44px; padding: 10px 13px; border-radius: 999px; border: 2px solid rgba(85,55,38,.18); background: rgba(255,255,255,.75); color: #43302a; cursor: pointer; white-space: nowrap; transition: background .25s ease, transform .15s ease; }
+  .weather-btn:hover { background: #ffffff; }
+  .weather-btn:active { transform: scale(.96); }
+  .weather-btn[aria-pressed="true"] { background: #ffd23f; border-color: rgba(85,55,38,.35); }
+  .weather-btn.sound-nav-btn { padding: 10px 12px; font-size: 17px; }
+  @media (max-width: 900px) { .weather-btn { font-size: 13px; padding: 8px 9px; min-height: 40px; } .weather-nav { gap: 4px; } }
+  @media (max-width: 620px) { .weather-btn .wlabel { display: none; } .weather-btn { padding: 9px 10px; } }
+  @media (max-width: 1150px) { .weather-btn .wlabel { display: none; } .weather-btn { padding: 9px 10px; } }
+  @media (max-width: 620px) { .page-home .nav-inner { flex-wrap: wrap; row-gap: 6px; } .weather-nav { order: 5; flex-basis: 100%; justify-content: center; } .weather-btn .wlabel { display: inline; } .weather-btn { padding: 10px 13px; } }

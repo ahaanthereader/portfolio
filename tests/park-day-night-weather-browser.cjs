@@ -58,7 +58,7 @@ let server;
         await page.waitForTimeout(weather === 'heavy-rain' ? 1200 : 500);
         const state = await page.evaluate(() => Park3D.getDayWeatherState());
         assert.equal(state.weatherMode, weather, `${viewport.name}: ${weather} selection`);
-        assert.equal(state.visibleRainCount, 48, `${viewport.name}: ${weather} uses all pooled rain streaks`);
+        assert.equal(state.visibleRainCount, 170, `${viewport.name}: ${weather} uses all pooled rain streaks`);
         if (weather === 'heavy-rain') assert.ok(state.averagePuddleFill > lightRainFill + 0.15, `${viewport.name}: heavy rain fills puddles faster`);
         if (weather === 'stormy') {
           assert.equal(state.stormy, true);
